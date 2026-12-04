@@ -1,0 +1,147 @@
+{
+ "chain_id": "196",
+ "fork_block": "77287424",
+ "circuits": "0x244fA5B479096A8f3493b3Dbb9122b7DB18D15c8",
+ "transistors": "0xaFB261D2b3b1E443A6EE127d9c31fBA6d15440C5",
+ "gates": 1143,
+ "mint_price": 0,
+ "protocol_fee": 660000000000000,
+ "tapeout_fee": 1300000000000000,
+ "supply_left": 202699,
+ "mint": {
+  "nand": 1153,
+  "value_wei": 660000000000000,
+  "gas": 137711
+ },
+ "nand_balance": 1153,
+ "tapeout": {
+  "gas": 3499084,
+  "circuit_id": 1,
+  "event_topic0": "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+  "nand_after": 10
+ },
+ "eval_checks": [
+  {
+   "usage": 0,
+   "eval": 0,
+   "formula": 0,
+   "ok": true,
+   "gas": 2672253
+  },
+  {
+   "usage": 100,
+   "eval": 0,
+   "formula": 0,
+   "ok": true,
+   "gas": 2672516
+  },
+  {
+   "usage": 101,
+   "eval": 2000,
+   "formula": 2000,
+   "ok": true,
+   "gas": 2674247
+  },
+  {
+   "usage": 250,
+   "eval": 300000,
+   "formula": 300000,
+   "ok": true,
+   "gas": 2675172
+  },
+  {
+   "usage": 1100,
+   "eval": 2000000,
+   "formula": 2000000,
+   "ok": true,
+   "gas": 2674374
+  },
+  {
+   "usage": 1234,
+   "eval": 2201000,
+   "formula": 2201000,
+   "ok": true,
+   "gas": 2675337
+  },
+  {
+   "usage": 5100,
+   "eval": 8000000,
+   "formula": 8000000,
+   "ok": true,
+   "gas": 2674953
+  },
+  {
+   "usage": 5101,
+   "eval": 8001000,
+   "formula": 8001000,
+   "ok": true,
+   "gas": 2676531
+  },
+  {
+   "usage": 6000,
+   "eval": 8900000,
+   "formula": 8900000,
+   "ok": true,
+   "gas": 2676069
+  },
+  {
+   "usage": 20000,
+   "eval": 10000000,
+   "formula": 10000000,
+   "ok": true,
+   "gas": 2675184
+  },
+  {
+   "usage": 65535,
+   "eval": 10000000,
+   "formula": 10000000,
+   "ok": true,
+   "gas": 2676844
+  }
+ ],
+ "all_ok": true,
+ "settler": {
+  "rc": 0,
+  "usdc_slot": "9",
+  "deployment": {
+   "buyer": "0x75E0De31eCa89159a26b09cc3b5eF4736A4f8969",
+   "chainId": 196,
+   "circuitId": 1,
+   "circuits": "0x244fA5B479096A8f3493b3Dbb9122b7DB18D15c8",
+   "paidToProvider": 100000,
+   "provider": "0x5d5c99EdF529335160FF180fA141Dd4967fc00D2",
+   "quote": 100000,
+   "settler": "0xF60ac977801098edaBc57307912E52d7CBbCfb7b",
+   "termsId": 0,
+   "token": "0xB6CEceAB302E2E4948951eE7843FC24E92933061",
+   "usage": 150
+  },
+  "log_tail": [
+   "",
+   "## Setting up 1 EVM.",
+   "",
+   "==========================",
+   "",
+   "Chain 196",
+   "",
+   "Estimated max fee per gas: 0.030840985 gwei",
+   "Estimated base fee per gas: 0.015420492 gwei",
+   "Estimated max priority fee per gas: 0.000000001 gwei",
+   "",
+   "Estimated total gas used for script: 5517233",
+   "",
+   "Estimated amount required: 0.000170156900194505 ETH",
+   "",
+   "==========================",
+   "",
+   "",
+   "==========================",
+   "",
+   "ONCHAIN EXECUTION COMPLETE & SUCCESSFUL.",
+   "",
+   "Transactions saved to: /data/xlayer/tapebill/contracts/broadcast/DeployMainnet.s.sol/196/run-latest.json",
+   "",
+   "Sensitive values saved to: /data/xlayer/tapebill/contracts/cache/DeployMainnet.s.sol/196/run-latest.json"
+  ]
+ }
+}

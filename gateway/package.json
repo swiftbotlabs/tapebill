@@ -1,0 +1,15 @@
+{
+  "name": "tapebill-gateway",
+  "version": "1.0.0",
+  "description": "TapeBill HTTP 402 gateway, buyer client and settler for pay-per-call APIs priced by a TapeOut circuit",
+  "scripts": {
+    "e2e": "bash e2e.sh"
+  },
+  "author": "Swift Bot Labs",
+  "license": "MIT",
+  "dependencies": {
+    "viem": "^2.58.7"
+  },
+  "private": true,
+  "type": "module"
+}

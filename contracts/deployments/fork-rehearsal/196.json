@@ -1,0 +1,13 @@
+{
+  "buyer": "0x271928EAd7D17E81439e3B030EC3cFABd673faBa",
+  "chainId": 196,
+  "circuitId": 1,
+  "circuits": "0x244fA5B479096A8f3493b3Dbb9122b7DB18D15c8",
+  "paidToProvider": 100000,
+  "provider": "0x3c524fD949d601790ac741dFB5B07414F3DacF1d",
+  "quote": 100000,
+  "settler": "0x046370EE482039Acf56DFEbACC0A3133974216Da",
+  "termsId": 0,
+  "token": "0xB6CEceAB302E2E4948951eE7843FC24E92933061",
+  "usage": 150
+}

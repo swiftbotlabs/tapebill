@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TapeBill Verify</title>
+<style>
+  :root { --bg:#f7f6f2; --fg:#16181d; --muted:#5b6070; --card:#ffffff; --line:#dcdad2; --accent:#0b6e4f; --bad:#b42318; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111317; --fg:#eceae4; --muted:#a3a7b3; --card:#1a1d23; --line:#2c3038; --accent:#4ade9b; --bad:#ff8a7a; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; } p.lead { color: var(--muted); margin: 0 0 20px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  h2 { font-size: 1.05rem; margin: 0 0 12px; }
+  label { display:block; font-size: .85rem; color: var(--muted); margin: 8px 0 4px; }
+  input, textarea { width:100%; font: inherit; padding: 10px 12px; border:1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); }
+  textarea { min-height: 84px; font-family: ui-monospace, monospace; font-size: .85rem; }
+  button { margin-top: 12px; font: inherit; font-weight: 600; padding: 10px 16px; border-radius: 8px; border: 0; background: var(--accent); color: var(--bg); width: 100%; }
+  .out { margin-top: 12px; font-variant-numeric: tabular-nums; } .out table { width:100%; border-collapse: collapse; }
+  .out td { padding: 6px 0; border-bottom: 1px solid var(--line); } .out td:last-child { text-align: right; }
+  .big { font-size: 1.6rem; font-weight: 700; } .ok { color: var(--accent); } .bad { color: var(--bad); }
+  details { color: var(--muted); font-size: .85rem; } code { overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <h1>TapeBill Verify</h1>
+  <p class="lead">The price of every call is a public circuit on X Layer. Check any bill yourself: this page asks the chain, not us.</p>
+
+  <section>
+    <h2>What does this usage cost?</h2>
+    <label for="terms">Terms id</label><input id="terms" inputmode="numeric" value="0">
+    <label for="usage">Calls today (cumulative usage, 0 to 65,535)</label><input id="usage" inputmode="numeric" value="250">
+    <button id="go">Ask the chain</button>
+    <div class="out" id="q"></div>
+  </section>
+
+  <section>
+    <h2>Check a voucher</h2>
+    <label for="v">Paste the x-tapebill-voucher value</label><textarea id="v" spellcheck="false"></textarea>
+    <button id="vgo">Recompute the invoice</button>
+    <div class="out" id="vq"></div>
+  </section>
+
+  <details><summary>Network</summary>
+    <label for="rpc">RPC</label><input id="rpc">
+    <label for="settler">Settler contract</label><input id="settler">
+    <p>Read-only <code>eth_call</code> to <code>quote(termsId, usage)</code>. Nothing is signed or sent.</p>
+  </details>
+</main>
+<script>
+const P = new URLSearchParams(location.search);
+const $ = (id) => document.getElementById(id);
+$('rpc').value = P.get('rpc') || 'https://testrpc.xlayer.tech';
+$('settler').value = P.get('settler') || '';
+if (P.get('terms')) $('terms').value = P.get('terms');
+const hex32 = (n) => BigInt(n).toString(16).padStart(64, '0');
+const fmt = (base) => (Number(base) / 1e6).toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 6 }) + ' tUSD';
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+async function quote(terms, usage) {
+  const settler = $('settler').value.trim();
+  if (!/^0x[0-9a-fA-F]{40}$/.test(settler)) throw new Error('Set the settler contract address under Network.');
+  const u = BigInt(usage); if (u < 0n || u > 65535n) throw new Error('Usage must be 0 to 65,535.');
+  const r = await fetch($('rpc').value.trim(), { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: settler, data: '0x315f1a41' + hex32(terms) + hex32(u) }, 'latest'] }) });
+  const j = await r.json(); if (j.error || !j.result || j.result === '0x') throw new Error(j.error?.message || 'The chain returned no answer (wrong terms id?).');
+  return BigInt(j.result);
+}
+
+async function show(el, terms, usage, extra = '') {
+  el.textContent = 'Asking the chain…';
+  try {
+    const u = BigInt(usage);
+    const [cum, prev] = await Promise.all([quote(terms, u), u > 0n ? quote(terms, u - 1n) : Promise.resolve(0n)]);
+    el.innerHTML = `<div class="big ok">${fmt(cum)}</div>
+      <table><tr><td>Calls today</td><td>${u.toLocaleString('en-US')}</td></tr>
+      <tr><td>The last call cost</td><td>${fmt(cum - prev)}</td></tr>
+      <tr><td>Protocol fee (0.3%)</td><td>${fmt(cum * 30n / 10000n)}</td></tr>${extra}</table>`;
+  } catch (e) { el.innerHTML = `<p class="bad">${esc(e.message)}</p>`; }
+}
+
+$('go').onclick = () => show($('q'), $('terms').value || '0', $('usage').value || '0');
+$('vgo').onclick = () => {
+  let v;
+  try { v = JSON.parse(atob($('v').value.trim().replace(/-/g, '+').replace(/_/g, '/'))); }
+  catch { $('vq').innerHTML = '<p class="bad">That is not a TapeBill voucher.</p>'; return; }
+  const day = new Date(Number(v.period) * 86400000).toISOString().slice(0, 10);
+  show($('vq'), $('terms').value || '0', v.usage,
+    `<tr><td>Buyer</td><td><code>${esc(String(v.buyer).slice(0, 10))}…</code></td></tr><tr><td>Day (UTC)</td><td>${esc(day)}</td></tr>`);
+};
+</script>
+</body>
+</html>

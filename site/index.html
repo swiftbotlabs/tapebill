@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TapeBill: invoices an agent can check before it pays</title>
+<meta name="description" content="Pay-per-call billing on X Layer where the price list is a TapeOut circuit. Any buyer agent can recompute any invoice on chain before it pays.">
+<meta name="theme-color" content="#07090d">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; connect-src https://rpc.xlayer.tech https://xlayerrpc.okx.com; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2307090d'/%3E%3Cpath d='M8 10h16M16 10v13' stroke='%23b8ff5c' stroke-width='3.2' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='23' r='2.6' fill='%2340e0ff'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#07090d; --bg2:#0d1118; --card:#111722; --line:#1e2735; --line2:#2a3548;
+  --fg:#f3f6fa; --muted:#9aa6b8; --dim:#6b778a;
+  --lime:#b8ff5c; --cyan:#40e0ff; --amber:#ffc24a; --bad:#ff6b6b;
+  --mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:hidden}
+a{color:var(--cyan);text-decoration:none} a:hover{text-decoration:underline}
+.wrap{max-width:980px;margin:0 auto;padding:0 18px}
+header.top{position:sticky;top:0;z-index:5;background:rgba(7,9,13,.86);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;justify-content:space-between;height:56px;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.01em;font-size:1.06rem}
+.brand svg{flex:none}
+.pill{display:inline-flex;align-items:center;gap:8px;font:600 .78rem/1 var(--mono);color:var(--lime);border:1px solid rgba(184,255,92,.35);background:rgba(184,255,92,.07);padding:7px 10px;border-radius:999px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--lime);box-shadow:0 0 10px var(--lime);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.dot{animation:none}}
+
+.hero{position:relative;padding:54px 0 34px;overflow:hidden}
+.hero:before{content:"";position:absolute;inset:0;background:
+  radial-gradient(600px 300px at 85% 0%,rgba(64,224,255,.13),transparent 70%),
+  radial-gradient(500px 260px at 0% 30%,rgba(184,255,92,.10),transparent 70%);pointer-events:none}
+.eyebrow{font:600 .78rem/1.2 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--cyan);margin:0 0 14px}
+h1{font-size:clamp(2rem,7.4vw,3.6rem);line-height:1.04;letter-spacing:-.02em;margin:0 0 16px;max-width:14ch}
+h1 em{font-style:normal;color:var(--lime)}
+.lead{font-size:clamp(1.02rem,2.6vw,1.2rem);color:#c9d2df;max-width:60ch;margin:0 0 22px}
+.cta{display:flex;flex-wrap:wrap;gap:10px}
+.btn{display:inline-flex;align-items:center;gap:8px;font-weight:700;padding:12px 16px;border-radius:10px;border:1px solid var(--line2);color:var(--fg);background:var(--card)}
+.btn.primary{background:var(--lime);color:#0a0f05;border-color:var(--lime)}
+.btn:hover{text-decoration:none;filter:brightness(1.08)}
+
+.facts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:30px 0 0}
+.fact{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.fact b{display:block;font:800 1.5rem/1.1 var(--mono);color:var(--fg)}
+.fact span{display:block;color:var(--muted);font-size:.84rem;margin-top:6px}
+.fact b.l{color:var(--lime)} .fact b.c{color:var(--cyan)}
+
+section{padding:40px 0;border-top:1px solid var(--line)}
+h2{font-size:clamp(1.4rem,4.6vw,2rem);letter-spacing:-.01em;margin:0 0 8px}
+.sub{color:var(--muted);margin:0 0 22px;max-width:62ch}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+
+/* quote widget */
+.qgrid{display:grid;grid-template-columns:1.1fr 1fr;gap:14px}
+label{display:block;font-size:.85rem;color:var(--muted);margin:0 0 8px}
+.urow{display:flex;gap:10px;align-items:center}
+input[type=number]{width:100%;min-width:0;font:700 1.3rem var(--mono);padding:10px 12px;border-radius:10px;border:1px solid var(--line2);background:var(--bg2);color:var(--fg)}
+input[type=range]{width:100%;accent-color:var(--lime);margin:14px 0 6px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.presets button{font:600 .85rem var(--mono);padding:8px 10px;border-radius:8px;border:1px solid var(--line2);background:var(--bg2);color:var(--fg);cursor:pointer}
+.presets button:hover{border-color:var(--lime)}
+.ask{margin-top:14px;width:100%;font:800 1rem system-ui;padding:12px;border-radius:10px;border:0;background:var(--lime);color:#0a0f05;cursor:pointer}
+.result .amt{font:800 clamp(2rem,8vw,2.8rem)/1 var(--mono);color:var(--lime);margin:4px 0 6px;overflow-wrap:anywhere}
+.result .unit{font-size:1rem;color:var(--muted);font-weight:600}
+.status{font:600 .82rem var(--mono);color:var(--muted);min-height:1.3em}
+.status.ok{color:var(--lime)} .status.bad{color:var(--bad)}
+.brk{width:100%;border-collapse:collapse;margin-top:12px;font-size:.9rem}
+.brk td{padding:7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.brk td:last-child{text-align:right;font-family:var(--mono);white-space:nowrap;padding-left:10px}
+.brk tr.tot td{color:var(--fg);font-weight:700;border-bottom:0}
+.terms{font-size:.86rem;color:var(--muted);margin-top:14px}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;counter-reset:s}
+.step{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;position:relative}
+.step:before{counter-increment:s;content:"0" counter(s);font:800 .8rem var(--mono);color:var(--cyan);display:block;margin-bottom:8px}
+.step h3{margin:0 0 6px;font-size:1.02rem}
+.step p{margin:0;color:var(--muted);font-size:.92rem}
+code,.mono{font-family:var(--mono);font-size:.9em}
+code{background:var(--bg2);border:1px solid var(--line);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+
+/* proof list */
+.proof{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.proof li{display:grid;grid-template-columns:1fr auto;gap:4px 14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 14px}
+.proof .what{font-weight:650}
+.proof .tx{grid-column:1/2;font:500 .84rem var(--mono);color:var(--cyan);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.proof .meta{grid-column:1/2;color:var(--muted);font-size:.84rem}
+.proof .chk{grid-row:1/4;grid-column:2;font:700 .78rem var(--mono);padding:6px 9px;border-radius:999px;border:1px solid var(--line2);color:var(--muted);white-space:nowrap;align-self:center}
+.proof .chk.ok{color:var(--lime);border-color:rgba(184,255,92,.4);background:rgba(184,255,92,.07)}
+.proof .chk.bad{color:var(--bad);border-color:rgba(255,107,107,.4)}
+.addr{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px}
+.addr div{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.addr span{display:block;color:var(--muted);font-size:.8rem}
+.addr a{font:500 .84rem var(--mono);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.state{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.state div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.state b{display:block;font:800 1.3rem var(--mono);color:var(--cyan)}
+.state span{color:var(--muted);font-size:.84rem}
+
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.two ul{margin:8px 0 0;padding-left:18px;color:#c9d2df} .two li{margin:6px 0}
+.two h3{margin:0;font-size:1.05rem}
+.limits{margin:0;padding-left:18px;color:#c9d2df} .limits li{margin:7px 0}
+footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--dim);font-size:.86rem}
+footer .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-between}
+.nojs-note{font-size:.82rem;color:var(--dim);margin-top:10px}
+
+@media (max-width:820px){
+  .facts{grid-template-columns:repeat(2,1fr)}
+  .steps{grid-template-columns:repeat(2,1fr)}
+  .qgrid,.two{grid-template-columns:1fr}
+}
+@media (max-width:480px){
+  .steps,.addr{grid-template-columns:1fr}
+  .state{grid-template-columns:1fr 1fr}
+  .state div:last-child{grid-column:1/3}
+  .hero{padding-top:38px}
+  .pill .long{display:none}
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="brand">
+    <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#111722" stroke="#2a3548"/><path d="M8 10h16M16 10v13" stroke="#b8ff5c" stroke-width="3.2" stroke-linecap="round"/><circle cx="16" cy="23" r="2.6" fill="#40e0ff"/></svg>
+    TapeBill
+  </div>
+  <span class="pill"><span class="dot"></span><span class="long">X Layer mainnet ·</span> <span id="blk">live</span></span>
+</div></header>
+
+<main>
+<div class="hero"><div class="wrap">
+  <p class="eyebrow">Pay-per-call billing · X Layer</p>
+  <h1>Invoices an agent can <em>check before it pays.</em></h1>
+  <p class="lead">TapeBill turns an API's price list into a TapeOut circuit on X Layer. Every bill is that circuit's answer. A buyer's agent asks the chain what the next call costs, refuses any other number, and the settlement contract pays exactly what the circuit says.</p>
+  <div class="cta">
+    <a class="btn primary" href="#try">Ask the chain a price</a>
+    <a class="btn" href="#proof">See the mainnet proof</a>
+  </div>
+  <div class="facts">
+    <div class="fact"><b class="l">1,143</b><span>NAND gates: the price list, taped out on a live processor</span></div>
+    <div class="fact"><b class="c">7 / 7</b><span>mainnet transactions, status 1, linked below</span></div>
+    <div class="fact"><b>0.1 USDC</b><span>first real paid voucher settled (150 calls) = the circuit's quote</span></div>
+    <div class="fact"><b>0.3%</b><span>protocol fee on every settled amount</span></div>
+  </div>
+</div></div>
+
+<section id="try"><div class="wrap">
+  <h2>What do N calls cost today?</h2>
+  <p class="sub">This page calls <code>quote()</code> on the live settler with a read-only <code>eth_call</code> to a public X Layer RPC. No wallet, no server of ours in between.</p>
+  <div class="qgrid">
+    <div class="card">
+      <label for="usage">Calls so far today (0 to 65,535)</label>
+      <div class="urow"><input id="usage" type="number" inputmode="numeric" min="0" max="65535" step="1" value="1234"></div>
+      <input id="slide" type="range" min="0" max="7000" step="1" value="1234" aria-label="Calls so far today">
+      <div class="presets" role="group" aria-label="Examples">
+        <button data-u="100">100</button><button data-u="101">101</button><button data-u="150">150</button><button data-u="1234">1,234</button><button data-u="5101">5,101</button><button data-u="20000">20,000</button>
+      </div>
+      <button class="ask" id="ask">Ask the chain</button>
+      <p class="terms">Terms 0 (<span class="mono">demo-market-data-v1</span>): first 100 calls a day free, then 0.002 USDC per call for 1,000 calls, 0.0015 for the next 4,000, 0.001 after that, capped at 10 USDC a day.</p>
+    </div>
+    <div class="card result" aria-live="polite">
+      <label>The circuit says</label>
+      <div class="amt" id="amt">2.201000 <span class="unit">USDC</span></div>
+      <div class="status" id="st">As read on 4 Dec 2026. Press "Ask the chain" for a live read.</div>
+      <table class="brk" id="brk">
+        <tr><td>100 free calls</td><td>0.000000</td></tr>
+        <tr><td>1,000 calls × 0.002</td><td>2.000000</td></tr>
+        <tr><td>134 calls × 0.0015</td><td>0.201000</td></tr>
+        <tr class="tot"><td>Formula total</td><td>2.201000</td></tr>
+      </table>
+      <noscript><p class="nojs-note">JavaScript is off: these figures are the values read from the chain on 4 Dec 2026. Check them with <code>cast call 0x769D911D51B8A1d2Cb7E229024C2A7C47116DA6C "quote(uint256,uint256)(uint256)" 0 1234 --rpc-url https://rpc.xlayer.tech</code>.</p></noscript>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <label>Read from the chain on 4 Dec 2026, all equal to the formula</label>
+    <table class="brk">
+      <tr><td>100 calls</td><td>0 USDC</td></tr>
+      <tr><td>101 calls</td><td>0.002</td></tr>
+      <tr><td>150 calls</td><td>0.1</td></tr>
+      <tr><td>1,234 calls</td><td>2.201</td></tr>
+      <tr><td>5,101 calls</td><td>8.001</td></tr>
+      <tr><td>20,000 or 65,535 calls</td><td>10 (cap)</td></tr>
+    </table>
+  </div>
+</div></section>
+
+<section id="how"><div class="wrap">
+  <h2>How it works</h2>
+  <p class="sub">The price is not a number the seller sends. It is a public circuit both sides can run.</p>
+  <div class="steps">
+    <div class="step"><h3>Compile the price list</h3><p>Free quota, tiers and a cap compile into a NAND-only circuit: 16 bits of usage in, 24 bits of amount out. Tested on all 65,536 inputs.</p></div>
+    <div class="step"><h3>Tape it out</h3><p>The circuit lives on a TapeOut processor on X Layer. Anyone can run it with the read-only <code>eval()</code>.</p></div>
+    <div class="step"><h3>Pay with vouchers</h3><p>The buyer deposits once and signs a cumulative EIP-712 voucher per call. Its agent re-reads <code>quote()</code> and refuses any other price.</p></div>
+    <div class="step"><h3>Settle once a day</h3><p>The contract calls the circuit again and pays <code>quote(usage) − already paid</code>, minus 0.3%. Old vouchers can't be replayed.</p></div>
+  </div>
+</div></section>
+
+<section id="proof"><div class="wrap">
+  <h2>Live on X Layer mainnet</h2>
+  <p class="sub">Seven transactions on 1 Dec 2026, blocks 77,347,304 to 77,347,335. <span id="rcptnote">Each badge below is re-checked from the public RPC when the page loads.</span></p>
+  <ol class="proof" id="prooflist">
+    <li data-h="0x9792b25597c9bd204af4818a88921dafe4d1b3f355dac95a5184664b4c5498fe"><span class="what">Mint 1,153 NAND on ICAT-Flame Chip</span><a class="tx" href="https://www.oklink.com/xlayer/tx/0x9792b25597c9bd204af4818a88921dafe4d1b3f355dac95a5184664b4c5498fe">0x9792b25597c9bd204af4818a88921dafe4d1b3f355dac95a5184664b4c5498fe</a><span class="meta">free mint, 0.00066 OKB protocol fee</span><span class="chk ok">status 1</span></li>
+    <li data-h="0x0d559be4f14b97a328a09efb631f750f907235fdcbf2293550725914805ee7a6"><span class="what">Tape out the price circuit</span><a class="tx" href="https://www.oklink.com/xlayer/tx/0x0d559be4f14b97a328a09efb631f750f907235fdcbf2293550725914805ee7a6">0x0d559be4f14b97a328a09efb631f750f907235fdcbf2293550725914805ee7a6</a><span class="meta">circuit id 1 · 1,143 gates · 16 in / 24 out</span><span class="chk ok">status 1</span></li>
+    <li data-h="0xdb91540a26112ba9fdc39beebaa3da7b6388034665a9499c856f9d4ed5ec2703"><span class="what">Deploy TapeBillSettler</span><a class="tx" href="https://www.oklink.com/xlayer/tx/0xdb91540a26112ba9fdc39beebaa3da7b6388034665a9499c856f9d4ed5ec2703">0xdb91540a26112ba9fdc39beebaa3da7b6388034665a9499c856f9d4ed5ec2703</a><span class="meta">settler 0x769D…DA6C</span><span class="chk ok">status 1</span></li>
+    <li data-h="0x642936d31c1c23705fa2ea083d3ec26c9565e2d7bbe4c025f3b49fd8f02cb6a0"><span class="what">Register terms 0 on circuit 1</span><a class="tx" href="https://www.oklink.com/xlayer/tx/0x642936d31c1c23705fa2ea083d3ec26c9565e2d7bbe4c025f3b49fd8f02cb6a0">0x642936d31c1c23705fa2ea083d3ec26c9565e2d7bbe4c025f3b49fd8f02cb6a0</a><span class="meta">eval gas cap 3.5M</span><span class="chk ok">status 1</span></li>
+    <li data-h="0x486f238c2d861da501325b151147c31f0ac19440796dbffc91bb05a40d5343d1"><span class="what">Buyer approves USDC</span><a class="tx" href="https://www.oklink.com/xlayer/tx/0x486f238c2d861da501325b151147c31f0ac19440796dbffc91bb05a40d5343d1">0x486f238c2d861da501325b151147c31f0ac19440796dbffc91bb05a40d5343d1</a><span class="meta">USDC on X Layer</span><span class="chk ok">status 1</span></li>
+    <li data-h="0x565650eaad407c69fd6d39ebd1f42bc00e9151fa2fac5e67bf47812ad7b35f96"><span class="what">Buyer deposits 0.2 USDC</span><a class="tx" href="https://www.oklink.com/xlayer/tx/0x565650eaad407c69fd6d39ebd1f42bc00e9151fa2fac5e67bf47812ad7b35f96">0x565650eaad407c69fd6d39ebd1f42bc00e9151fa2fac5e67bf47812ad7b35f96</a><span class="meta">deposit under terms 0</span><span class="chk ok">status 1</span></li>
+    <li data-h="0x1edebaed20e488ea51ad8c004b8a212d3583f99f18773efe90dc2069bfc29a6b"><span class="what">Settle a signed voucher for 150 calls</span><a class="tx" href="https://www.oklink.com/xlayer/tx/0x1edebaed20e488ea51ad8c004b8a212d3583f99f18773efe90dc2069bfc29a6b">0x1edebaed20e488ea51ad8c004b8a212d3583f99f18773efe90dc2069bfc29a6b</a><span class="meta">quote 0.1 USDC → 0.0997 provider, 0.0003 fee</span><span class="chk ok">status 1</span></li>
+  </ol>
+  <div class="addr">
+    <div><span>Settler</span><a href="https://www.oklink.com/xlayer/address/0x769D911D51B8A1d2Cb7E229024C2A7C47116DA6C">0x769D911D51B8A1d2Cb7E229024C2A7C47116DA6C</a></div>
+    <div><span>ICAT-Flame Chip (circuits)</span><a href="https://www.oklink.com/xlayer/address/0x244fA5B479096A8f3493b3Dbb9122b7DB18D15c8">0x244fA5B479096A8f3493b3Dbb9122b7DB18D15c8</a></div>
+  </div>
+  <div class="state" aria-live="polite">
+    <div><b id="s-usage">150</b><span>calls settled, terms 0</span></div>
+    <div><b id="s-paid">0.100000</b><span>USDC paid by the buyer</span></div>
+    <div><b id="s-bal">0.100000</b><span>USDC deposit still in the settler</span></div>
+  </div>
+  <p class="nojs-note" id="statenote">Values read on 4 Dec 2026.</p>
+</div></section>
+
+<section id="who"><div class="wrap">
+  <h2>Who pays, and why they keep using it</h2>
+  <div class="two">
+    <div class="card"><h3>API providers selling to agents</h3>
+      <ul><li>Market data, inference, scraping and checks sold per call over HTTP 402.</li>
+      <li>Publish one circuit id instead of a pricing page; bills stop being disputes.</li>
+      <li>One settle per buyer per day instead of one transfer per call.</li></ul></div>
+    <div class="card"><h3>Buyer agents and their owners</h3>
+      <ul><li>A price rule they can verify before signing, in a few lines of code.</li>
+      <li>A deposit they can withdraw; a one-day delay still covers calls already served.</li>
+      <li>Revenue: 0.3% of every settled amount. One tested price circuit can serve many providers.</li></ul></div>
+  </div>
+</div></section>
+
+<section id="limits"><div class="wrap">
+  <h2>Limits, stated plainly</h2>
+  <ul class="limits">
+    <li>One provider, one price list and one settled voucher on mainnet so far. It proves the path; it is not traffic yet.</li>
+    <li>The HTTP 402 gateway has run end to end on a local chain (103 calls, replay and lying-quote refusals); the mainnet voucher was settled by script.</li>
+    <li>A price circuit takes up to 65,535 calls per buyer per day and returns at most 16.77 USDC per day.</li>
+    <li>One <code>settle</code> costs about 2.78M gas (about 0.00006 OKB at 0.02 gwei), so settlement is daily, not per call.</li>
+    <li>Not audited.</li>
+  </ul>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <span>TapeBill by Swift Bot Labs · built for X Layer Build X: TapeOut Accelerate</span>
+  <span id="links">Open source (MIT)</span>
+</div></footer>
+
+<script>
+(() => {
+  "use strict";
+  const RPCS = ["https://rpc.xlayer.tech", "https://xlayerrpc.okx.com"];
+  const SETTLER = "0x769d911d51b8a1d2cb7e229024c2a7c47116da6c";
+  const USDC = "0xb6ceceab302e2e4948951ee7843fc24e92933061";
+  const BUYER = "169cf5f747dbd961698f6d8154ca36a2078970ed";
+  const REPO_URL = ""; // set when the repository is public
+  const TERMS = { free: 100, tiers: [[1000, 2000], [4000, 1500], [null, 1000]], cap: 10000000 };
+  const $ = (id) => document.getElementById(id);
+  const pad = (n) => BigInt(n).toString(16).padStart(64, "0");
+  const usdc = (micro) => (Number(micro) / 1e6).toFixed(6);
+  const fmt = (n) => Number(n).toLocaleString("en-US");
+
+  if (REPO_URL && /^https:\/\/[\w.\-\/]+$/.test(REPO_URL)) {
+    const a = document.createElement("a"); a.href = REPO_URL; a.textContent = "Source code (MIT)"; $("links").replaceChildren(a);
+  }
+
+  async function rpc(method, params) {
+    let last;
+    for (const url of RPCS) {
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 9000);
+      try {
+        const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, signal: ctl.signal,
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+        const j = await r.json();
+        if (j.error) throw new Error(j.error.message || "rpc error");
+        return j.result;
+      } catch (e) { last = e; } finally { clearTimeout(t); }
+    }
+    throw last || new Error("no RPC answered");
+  }
+  const call = (to, data) => rpc("eth_call", [{ to, data }, "latest"]);
+  const word = (hex, i) => BigInt("0x" + (hex.slice(2 + 64 * i, 2 + 64 * (i + 1)) || "0"));
+
+  function breakdown(u) {
+    const rows = []; let billable = Math.max(u - TERMS.free, 0), total = 0;
+    rows.push([fmt(Math.min(u, TERMS.free)) + " free calls", 0]);
+    for (const [len, price] of TERMS.tiers) {
+      if (billable <= 0) break;
+      const n = len === null ? billable : Math.min(billable, len);
+      rows.push([fmt(n) + " calls × " + (price / 1e6), n * price]); total += n * price; billable -= n;
+    }
+    const capped = Math.min(total, TERMS.cap);
+    if (capped < total) rows.push(["Daily cap applied", capped - total]);
+    return { rows, total: capped };
+  }
+  function renderBreakdown(u) {
+    const b = breakdown(u); const tb = $("brk"); tb.replaceChildren();
+    for (const [k, v] of b.rows) { const tr = tb.insertRow(); tr.insertCell().textContent = k; tr.insertCell().textContent = usdc(v); }
+    const tr = tb.insertRow(); tr.className = "tot"; tr.insertCell().textContent = "Formula total"; tr.insertCell().textContent = usdc(b.total);
+    return b.total;
+  }
+  function readUsage() {
+    const v = $("usage").value.trim();
+    if (!/^\d{1,5}$/.test(v)) return null;
+    const n = Number(v); return n >= 0 && n <= 65535 ? n : null;
+  }
+  let seq = 0;
+  async function ask() {
+    const u = readUsage(); const st = $("st");
+    if (u === null) { st.className = "status bad"; st.textContent = "Enter a whole number from 0 to 65,535."; return; }
+    const want = renderBreakdown(u); const my = ++seq;
+    st.className = "status"; st.textContent = "Asking X Layer…";
+    try {
+      const res = await call(SETTLER, "0x315f1a41" + pad(0) + pad(u));
+      if (my !== seq) return;
+      const got = word(res, 0);
+      $("amt").replaceChildren(document.createTextNode(usdc(got) + " "), Object.assign(document.createElement("span"), { className: "unit", textContent: "USDC" }));
+      const ok = got === BigInt(want);
+      st.className = "status " + (ok ? "ok" : "bad");
+      st.textContent = (ok ? "✓ live quote() = formula" : "✗ live quote() differs from the formula") + " · " + fmt(u) + " calls · " + new Date().toISOString().slice(11, 19) + " UTC";
+    } catch (e) {
+      if (my !== seq) return;
+      st.className = "status bad"; st.textContent = "Could not reach a public X Layer RPC. Figures shown are from 4 Dec 2026.";
+    }
+  }
+  const slide = $("slide");
+  $("usage").addEventListener("input", () => { const u = readUsage(); if (u !== null) { slide.value = Math.min(u, 7000); renderBreakdown(u); } });
+  $("usage").addEventListener("keydown", (e) => { if (e.key === "Enter") ask(); });
+  slide.addEventListener("input", () => { $("usage").value = slide.value; renderBreakdown(Number(slide.value)); });
+  slide.addEventListener("change", ask);
+  document.querySelectorAll(".presets button").forEach((b) => b.addEventListener("click", () => { $("usage").value = b.dataset.u; slide.value = Math.min(Number(b.dataset.u), 7000); ask(); }));
+  $("ask").addEventListener("click", ask);
+
+  async function receipts() {
+    const items = [...document.querySelectorAll("#prooflist li")];
+    items.forEach((li) => { const c = li.querySelector(".chk"); c.className = "chk"; c.textContent = "checking…"; });
+    let good = 0;
+    await Promise.all(items.map(async (li) => {
+      const c = li.querySelector(".chk"); const h = li.dataset.h;
+      if (!/^0x[0-9a-f]{64}$/.test(h)) return;
+      try {
+        const r = await rpc("eth_getTransactionReceipt", [h]);
+        if (r && r.status === "0x1") { c.className = "chk ok"; c.textContent = "✓ status 1"; good++; }
+        else { c.className = "chk bad"; c.textContent = r ? "failed" : "not found"; }
+      } catch { c.className = "chk"; c.textContent = "RPC busy"; }
+    }));
+    $("rcptnote").textContent = good + " of " + items.length + " receipts confirmed just now by your browser from the public X Layer RPC.";
+  }
+  async function state() {
+    try {
+      const [blk, per, bal] = await Promise.all([
+        rpc("eth_blockNumber", []),
+        call(SETTLER, "0x24f15bde" + pad(0) + BUYER.padStart(64, "0") + pad(1)),
+        call(USDC, "0x70a08231" + SETTLER.slice(2).padStart(64, "0")),
+      ]);
+      $("blk").textContent = "block " + fmt(parseInt(blk, 16));
+      $("s-usage").textContent = fmt(word(per, 0)); $("s-paid").textContent = usdc(word(per, 1)); $("s-bal").textContent = usdc(word(bal, 0));
+      $("statenote").textContent = "Read live at block " + fmt(parseInt(blk, 16)) + ".";
+    } catch { $("blk").textContent = "live"; }
+  }
+  receipts(); state(); ask();
+  setInterval(async () => { try { $("blk").textContent = "block " + fmt(parseInt(await rpc("eth_blockNumber", []), 16)); } catch {} }, 6000);
+})();
+</script>
+</body>
+</html>
