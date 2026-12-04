@@ -6,7 +6,7 @@
 
 > [!NOTE]
 > Live on X Layer mainnet since 1 Dec 2026. The price circuit is taped out on a live TapeOut processor, the settlement contract calls
-> that circuit's `eval()` to decide how much moves, and one real paid call has settled. Every hash below is linked to OKLink.
+> that circuit's `eval()` to decide how much moves, and one real paid call has settled. Every hash below links to the OKX X Layer explorer.
 
 ## The problem
 
@@ -38,21 +38,21 @@ Demo terms (`demo-market-data-v1`, a market-data API): first 100 calls a day fre
 
 | Step | Transaction | Block | Result |
 |---|---|---|---|
-| Mint 1,153 NAND on ICAT-Flame Chip (free mint, 0.00066 OKB protocol fee) | [0x9792b255…c5498fe](https://www.oklink.com/xlayer/tx/0x9792b25597c9bd204af4818a88921dafe4d1b3f355dac95a5184664b4c5498fe) | 77,347,304 | status 1 |
-| Tape out the price circuit (1,143 gates, 16-in / 24-out, 0.0013 OKB fee) | [0x0d559be4…805ee7a6](https://www.oklink.com/xlayer/tx/0x0d559be4f14b97a328a09efb631f750f907235fdcbf2293550725914805ee7a6) | 77,347,306 | circuit id 1 |
-| Deploy `TapeBillSettler` | [0xdb91540a…c2703](https://www.oklink.com/xlayer/tx/0xdb91540a26112ba9fdc39beebaa3da7b6388034665a9499c856f9d4ed5ec2703) | 77,347,327 | [0x769D…DA6C](https://www.oklink.com/xlayer/address/0x769D911D51B8A1d2Cb7E229024C2A7C47116DA6C) |
-| Register terms 0 = (ICAT-Flame Chip, circuit 1, eval gas cap 3.5M) | [0x642936d3…cb6a0](https://www.oklink.com/xlayer/tx/0x642936d31c1c23705fa2ea083d3ec26c9565e2d7bbe4c025f3b49fd8f02cb6a0) | 77,347,328 | terms id 0 |
-| Buyer approves USDC | [0x486f238c…343d1](https://www.oklink.com/xlayer/tx/0x486f238c2d861da501325b151147c31f0ac19440796dbffc91bb05a40d5343d1) | 77,347,330 | status 1 |
-| Buyer deposits 0.2 USDC | [0x565650ea…f96](https://www.oklink.com/xlayer/tx/0x565650eaad407c69fd6d39ebd1f42bc00e9151fa2fac5e67bf47812ad7b35f96) | 77,347,333 | status 1 |
-| Provider settles a signed voucher for 150 calls | [0x1edebaed…29a6b](https://www.oklink.com/xlayer/tx/0x1edebaed20e488ea51ad8c004b8a212d3583f99f18773efe90dc2069bfc29a6b) | 77,347,335 | quote 0.100000 USDC: 0.099700 to the provider, 0.000300 fee |
+| Mint 1,153 NAND on ICAT-Flame Chip (free mint, 0.00066 OKB protocol fee) | [0x9792b255…c5498fe](https://web3.okx.com/explorer/x-layer/evm/tx/0x9792b25597c9bd204af4818a88921dafe4d1b3f355dac95a5184664b4c5498fe) | 77,347,304 | status 1 |
+| Tape out the price circuit (1,143 gates, 16-in / 24-out, 0.0013 OKB fee) | [0x0d559be4…805ee7a6](https://web3.okx.com/explorer/x-layer/evm/tx/0x0d559be4f14b97a328a09efb631f750f907235fdcbf2293550725914805ee7a6) | 77,347,306 | circuit id 1 |
+| Deploy `TapeBillSettler` | [0xdb91540a…c2703](https://web3.okx.com/explorer/x-layer/evm/tx/0xdb91540a26112ba9fdc39beebaa3da7b6388034665a9499c856f9d4ed5ec2703) | 77,347,327 | [0x769D…DA6C](https://web3.okx.com/explorer/x-layer/evm/address/0x769D911D51B8A1d2Cb7E229024C2A7C47116DA6C) |
+| Register terms 0 = (ICAT-Flame Chip, circuit 1, eval gas cap 3.5M) | [0x642936d3…cb6a0](https://web3.okx.com/explorer/x-layer/evm/tx/0x642936d31c1c23705fa2ea083d3ec26c9565e2d7bbe4c025f3b49fd8f02cb6a0) | 77,347,328 | terms id 0 |
+| Buyer approves USDC | [0x486f238c…343d1](https://web3.okx.com/explorer/x-layer/evm/tx/0x486f238c2d861da501325b151147c31f0ac19440796dbffc91bb05a40d5343d1) | 77,347,330 | status 1 |
+| Buyer deposits 0.2 USDC | [0x565650ea…f96](https://web3.okx.com/explorer/x-layer/evm/tx/0x565650eaad407c69fd6d39ebd1f42bc00e9151fa2fac5e67bf47812ad7b35f96) | 77,347,333 | status 1 |
+| Provider settles a signed voucher for 150 calls | [0x1edebaed…29a6b](https://web3.okx.com/explorer/x-layer/evm/tx/0x1edebaed20e488ea51ad8c004b8a212d3583f99f18773efe90dc2069bfc29a6b) | 77,347,335 | quote 0.100000 USDC: 0.099700 to the provider, 0.000300 fee |
 
 All seven receipts were re-read from the public RPC (`https://rpc.xlayer.tech`, `eth_getTransactionReceipt`): status 1 each.
 Total cost of the run: 0.00196 OKB in TapeOut fees plus 7.71M gas at 0.02 gwei (about 0.00015 OKB).
 
-Contracts: settler [0x769D911D51B8A1d2Cb7E229024C2A7C47116DA6C](https://www.oklink.com/xlayer/address/0x769D911D51B8A1d2Cb7E229024C2A7C47116DA6C),
-ICAT-Flame Chip circuits [0x244fA5B479096A8f3493b3Dbb9122b7DB18D15c8](https://www.oklink.com/xlayer/address/0x244fA5B479096A8f3493b3Dbb9122b7DB18D15c8),
-its transistors (NAND) [0xaFB261D2b3b1E443A6EE127d9c31fBA6d15440C5](https://www.oklink.com/xlayer/address/0xaFB261D2b3b1E443A6EE127d9c31fBA6d15440C5),
-USDC on X Layer [0xB6CEceAB302E2E4948951eE7843FC24E92933061](https://www.oklink.com/xlayer/address/0xB6CEceAB302E2E4948951eE7843FC24E92933061).
+Contracts: settler [0x769D911D51B8A1d2Cb7E229024C2A7C47116DA6C](https://web3.okx.com/explorer/x-layer/evm/address/0x769D911D51B8A1d2Cb7E229024C2A7C47116DA6C),
+ICAT-Flame Chip circuits [0x244fA5B479096A8f3493b3Dbb9122b7DB18D15c8](https://web3.okx.com/explorer/x-layer/evm/address/0x244fA5B479096A8f3493b3Dbb9122b7DB18D15c8),
+its transistors (NAND) [0xaFB261D2b3b1E443A6EE127d9c31fBA6d15440C5](https://web3.okx.com/explorer/x-layer/evm/address/0xaFB261D2b3b1E443A6EE127d9c31fBA6d15440C5),
+USDC on X Layer [0xB6CEceAB302E2E4948951eE7843FC24E92933061](https://web3.okx.com/explorer/x-layer/evm/address/0xB6CEceAB302E2E4948951eE7843FC24E92933061).
 Raw records: `contracts/deployments/196.json`, `196-circuit.json`, `mainnet-broadcast/`.
 
 Check it yourself, no wallet needed:
