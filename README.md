@@ -1,40 +1,95 @@
 # TapeBill
 
-**Pay-per-call invoices that a buyer's agent can check on chain before it pays: the price list is a TapeOut circuit on X Layer.**
+**Pay-per-call APIs where the price list is a TapeOut circuit on X Layer: the buyer's agent recomputes every bill on chain and signs for exactly that amount.**
 
-![TapeBill verify page at 390 px](docs/site-390.png)
+![TapeBill page at 390 px](docs/site-390.png)
 
 > [!NOTE]
-> Live on X Layer mainnet since 1 Dec 2026. The price circuit is taped out on a live TapeOut processor, the settlement contract calls
-> that circuit's `eval()` to decide how much moves, and one real paid call has settled. Every hash below links to the OKX X Layer explorer.
+> **Live on X Layer mainnet.** Try the paid API right now: `curl -i https://tapebill-api.swiftbotlab.workers.dev/api/gas` answers `402 Payment Required` with the
+> terms id and the on-chain quote for your next call. One command proves the rest with a fresh throwaway key and no funds:
+> `git clone https://github.com/swiftbotlabs/tapebill && cd tapebill/gateway && npm i && npm run poc`
 
 ## The problem
 
 APIs sold per call to AI agents (x402-style "402 Payment Required" services) send the buyer a number and expect it to be paid.
-The buyer's agent cannot tell whether that number follows the price list it agreed to: free quota, volume tiers, a monthly cap.
+The buyer's agent cannot tell whether that number follows the price list it agreed to: free quota, volume tiers, a daily cap.
 Today it either trusts the seller's meter or re-implements the seller's pricing in its own code, and the two drift apart.
 Disputes end in screenshots.
 
 ## How TapeBill works
 
 1. **Price terms become a circuit.** `circuit/terms.py` compiles a price list (free calls, tiers, cap) into a NAND-only netlist:
-   16 bits of usage in, 24 bits of amount out. The demo terms below compile to **1,143 NAND gates**.
+   16 bits of usage in, 24 or 32 bits of amount out. The demo terms compile to **1,143 NAND gates**, checked against the plain
+   formula on **all 65,536 inputs**.
 2. **The circuit is taped out on TapeOut.** It lives on a live X Layer processor (ICAT-Flame Chip) as circuit id 1. Anyone can run it
    with the processor's read-only `eval()`.
-3. **`quote()` is the invoice.** `TapeBillSettler.quote(termsId, usage)` packs the usage into bits, calls `eval()` with a gas cap and
-   returns the amount. It is free to call from any wallet, agent or page.
-4. **Vouchers, not per-call transfers.** The buyer deposits USDC once and signs a cumulative EIP-712 voucher per call
-   (`termsId, buyer, period, usage, deadline`). The HTTP 402 gateway checks the signature, the usage count and that the deposit covers
-   `quote(usage) - paid` before it serves.
-5. **The buyer checks before it signs.** `gateway/buyer.mjs` re-reads `quote()` from the chain itself and refuses a gateway quote that
-   differs, or a single call dearer than its own `maxPerCall`.
-6. **Settle once a day.** The provider sends the latest voucher. The contract calls the circuit again, pays
-   `quote(usage) - alreadyPaid` to the provider minus a 0.3% protocol fee, and records the period. Older vouchers can't be replayed.
+3. **`quote()` is the invoice.** `TapeBillSettlerV2.quote(termsId, usage)` packs the usage into bits, calls `eval()` with a gas cap,
+   multiplies by the terms' `unit` and returns the amount. Free to call from any wallet, agent or page.
+4. **The buyer signs the price, not just the count.** Each call carries an EIP-712 voucher for the day's cumulative usage AND the
+   cumulative amount (`termsId, buyer, period, usage, amount, deadline`). The gateway serves only if the signature is valid,
+   the usage is the next one, `amount == quote(usage)` on chain and the deposit covers what is not yet settled.
+5. **The buyer checks before it signs.** `paidFetch()` re-reads `quote()` from the chain itself and refuses a gateway quote that
+   differs, a different chain or settler, or a call dearer than its own `maxPerCall`.
+6. **Settle once a day.** The provider sends the latest voucher. The contract calls the circuit again and pays only if the signed
+   amount still equals the circuit's answer; `amount - alreadyPaid` goes to the provider minus a 0.3% protocol fee. Older vouchers
+   can't be replayed; high-s signatures are refused.
 
-Demo terms (`demo-market-data-v1`, a market-data API): first 100 calls a day free, then 0.002 USDC per call for 1,000 calls,
-0.0015 for the next 4,000, 0.001 beyond, capped at 10 USDC per day.
+Demo terms (`demo-market-data-v1`): first 100 calls a day free, then 0.002 USDC per call for 1,000 calls, 0.0015 for the next 4,000,
+0.001 beyond, capped at 10 USDC per day. Terms 1 on the same settler reuse the SAME public circuit with `unit = 1,000`: a premium
+list at 2 / 1.5 / 1 USDC per call, capped at 10,000 USDC per day.
+
+## Try the live endpoint
+
+```sh
+curl -i https://tapebill-api.swiftbotlab.workers.dev/api/gas                                   # 402 + terms id, settler, quote for the next call
+curl -s https://tapebill-api.swiftbotlab.workers.dev/health                                    # settler, chain 196, quote(150) read live
+cast call 0x88cd4B0cB5CDc1df23088C83b15CfA51cbA29976 "quote(uint256,uint256)(uint256)" 0 150 --rpc-url https://rpc.xlayer.tech   # 100000 = 0.1 USDC
+```
+
+The paid resource is a real API we run: a live **X Layer gas oracle** (gas price, block, OKB/USD, and what a transfer and a TapeBill
+settle cost right now in USD). The gateway is a Cloudflare Worker (`worker/`) running the same core as `gateway/server.mjs`; it reads
+the chain over public RPC and holds no keys. A Durable Object per buyer keeps the day's usage so `usage = served + 1` is atomic.
+
+`npm run poc` (`gateway/poc.mjs`) against the live endpoint, with a fresh key that holds nothing:
+
+```
+gateway https://tapebill-api.swiftbotlab.workers.dev/api/gas
+chain   https://rpc.xlayer.tech,https://xlayer.drpc.org
+buyer   0x5354Fb51376827627c1329b315ADdB36C90cEa96 (fresh throwaway key, holds nothing)
+
+PASS  1 unpaid call is refused with 402 Payment Required  settler 0x88cd4B0cB5CDc1df23088C83b15CfA51cbA29976 terms 0 next usage 1 quote 0
+PASS  2a the RPC and the gateway name the same chain  chain id 196
+PASS  2b the gateway quote equals settler.quote() read straight from the chain  quote(1) = 0
+      price circuit: TapeOut circuits 0x244fA5B479096A8f3493b3Dbb9122b7DB18D15c8 id 1, 24-bit output x unit 1
+PASS  3 a voucher for the right price (usage 1, amount 0) is accepted and served  gas price 0.021 gwei, settle now 0.004305 USD
+PASS  4 a voucher for a wrong price (amount 1, chain says 0) is refused  402 PRICE_MISMATCH
+PASS  5a a voucher signed by another key is refused  401 BAD_SIGNATURE
+PASS  5b replaying the accepted voucher is refused  409 WRONG_USAGE
+PASS  6a dry run, usage 150 = 0.100000 USDC: signature ok, price ok, refused only for no deposit  DEPOSIT_TOO_SMALL
+PASS  6b the same voucher 1 base unit cheaper is a price mismatch  PRICE_MISMATCH
+PASS  7 the buyer client refuses a gateway that inflates the quote, before signing  gateway quote 999 != on-chain 0: refused
+
+ALL CHECKS PASSED: the live gateway prices every call from the on-chain circuit and accepts only vouchers signed for exactly that price.
+```
 
 ## Live on X Layer mainnet (chain 196)
+
+### V2 + the public gateway (7 Dec 2026)
+
+| Step | Transaction | Result |
+|---|---|---|
+| Deploy `TapeBillSettlerV2` (fee to the protocol address) | [0xd8f0016e…5ddb81](https://web3.okx.com/explorer/x-layer/evm/tx/0xd8f0016e7da1fa1f72ca3287982798414c676f5b19eb7d261b71ba7fd75ddb81) | [0x88cd…9976](https://web3.okx.com/explorer/x-layer/evm/address/0x88cd4B0cB5CDc1df23088C83b15CfA51cbA29976) |
+| Register terms 0 = (ICAT-Flame Chip, circuit 1, unit 1) | [0x40a6478c…b0a594](https://web3.okx.com/explorer/x-layer/evm/tx/0x40a6478cd193f53e3e8032562566f2793c7a5622d2b4768f08c52f4143b0a594) | demo list, up to 16.77 USDC/day |
+| Register terms 1 = (same circuit 1, unit 1,000) | [0xd6be7759…ed0967](https://web3.okx.com/explorer/x-layer/evm/tx/0xd6be7759560c9405b07df356d68c4d488c5ff13f62e9e403f9cb44f33fed0967) | premium list, up to 16,777 USDC/day |
+| Buyer deposits USDC | [0xd3e1b080…a54f32](https://web3.okx.com/explorer/x-layer/evm/tx/0xd3e1b0803ec6a78fe6948d35721a8ee77da18272d75375d008cf7354d0a54f32) | 0.078000 USDC |
+| 139 calls through the public gateway, each voucher signed for the on-chain price | off chain, `https://tapebill-api.swiftbotlab.workers.dev/api/gas` | latest voucher: usage 139, amount 0.078 USDC |
+| Provider settles the gateway's latest voucher (one tx for the day) | [0x54746cf3…f2f87f](https://web3.okx.com/explorer/x-layer/evm/tx/0x54746cf3168620baa6a79a601aded084b9614f6e65db43e581e3a037a2f2f87f) | 0.078 USDC, 2,755,922 gas |
+
+Raw records: `contracts/deployments/196-v2.json`, `196-v2-live.json`, `mainnet-broadcast/v2/`. The first attempt of this run stopped at
+call 33 when the public RPC throttled the Worker; the gateway now falls back across three X Layer RPCs, retries, caches quotes and
+answers 503 (nothing counted) if all are busy, and the run resumed from call 33 on the same deposit.
+
+### V1 run, 1 Dec 2026 (first tapeout and first settled voucher)
 
 | Step | Transaction | Block | Result |
 |---|---|---|---|
@@ -55,76 +110,113 @@ its transistors (NAND) [0xaFB261D2b3b1E443A6EE127d9c31fBA6d15440C5](https://web3
 USDC on X Layer [0xB6CEceAB302E2E4948951eE7843FC24E92933061](https://web3.okx.com/explorer/x-layer/evm/address/0xB6CEceAB302E2E4948951eE7843FC24E92933061).
 Raw records: `contracts/deployments/196.json`, `196-circuit.json`, `mainnet-broadcast/`.
 
-Check it yourself, no wallet needed:
+Contracts: V2 settler [0x88cd4B0cB5CDc1df23088C83b15CfA51cbA29976](https://web3.okx.com/explorer/x-layer/evm/address/0x88cd4B0cB5CDc1df23088C83b15CfA51cbA29976),
+V1 settler [0x769D911D51B8A1d2Cb7E229024C2A7C47116DA6C](https://web3.okx.com/explorer/x-layer/evm/address/0x769D911D51B8A1d2Cb7E229024C2A7C47116DA6C),
+ICAT-Flame Chip circuits [0x244fA5B479096A8f3493b3Dbb9122b7DB18D15c8](https://web3.okx.com/explorer/x-layer/evm/address/0x244fA5B479096A8f3493b3Dbb9122b7DB18D15c8),
+its transistors (NAND) [0xaFB261D2b3b1E443A6EE127d9c31fBA6d15440C5](https://web3.okx.com/explorer/x-layer/evm/address/0xaFB261D2b3b1E443A6EE127d9c31fBA6d15440C5),
+USDC on X Layer [0xB6CEceAB302E2E4948951eE7843FC24E92933061](https://web3.okx.com/explorer/x-layer/evm/address/0xB6CEceAB302E2E4948951eE7843FC24E92933061).
 
-```sh
-cast call 0x769D911D51B8A1d2Cb7E229024C2A7C47116DA6C "quote(uint256,uint256)(uint256)" 0 1234 --rpc-url https://rpc.xlayer.tech
-# 2201000 micro-USDC = 2.201 USDC: 100 calls free, 1,000 at 0.002, 134 at 0.0015
-```
-
-Live `quote()` against the Python reference formula on 4 Dec 2026, all equal:
+Live `quote()` against the Python reference formula (terms 0), all equal:
 
 | usage | 0 | 100 | 101 | 150 | 250 | 1,100 | 1,234 | 5,100 | 5,101 | 20,000 | 65,535 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | USDC | 0 | 0 | 0.002 | 0.1 | 0.3 | 2.0 | 2.201 | 8.0 | 8.001 | 10 (cap) | 10 (cap) |
 
+## What settlement costs (measured)
+
+`settle()` runs the 1,143-gate circuit once. Measured gas: **2,781,861** (V1 mainnet settle tx 0x1edebaed…29a6b) and
+**2,773,022** (V2 on a mainnet fork; the mainnet figure is in the table above). X Layer gas price from `eth_gasPrice` on
+`rpc.xlayer.tech` on 7 Dec 2026: **0.02 gwei**; OKB **$73.42** (CoinGecko). So one settle costs **0.0000556 OKB = $0.0041**.
+Settlement is one transaction per buyer per day, paid by the provider:
+
+| Calls per buyer per day | Bill (demo terms) | Settle cost per day | Per call | Share of the bill | Same calls as one ERC-20 transfer each (65k gas) |
+|---|---|---|---|---|---|
+| 150 | 0.10 USDC | $0.0041 | $0.000027 | 4.1% | $0.0143 (3.5x more) |
+| 10,000 | 10.00 USDC | $0.0041 | $0.00000041 | 0.04% | $0.95 (234x more) |
+
+The gas oracle behind the paywall recomputes these dollar figures live on every paid call (`cost.tapebillSettle.usd`).
+
+## Range per buyer per period
+
+| Terms | Circuit output | unit | Max per buyer per day |
+|---|---|---|---|
+| V1 (1 Dec) | 24 bits | 1 micro-USDC | 16.77 USDC |
+| V2 terms 0 (live) | 24 bits | 1 | 16.77 USDC |
+| V2 terms 1 (live, same circuit) | 24 bits | 1,000 (0.001 USDC) | **16,777 USDC** |
+| V2 + a 32-bit circuit (`terms.py wide32`, tested) | 32 bits | 1 | 4,294 USDC |
+| V2 + a 32-bit circuit, unit 1,000 | 32 bits | 1,000 | 4.29M USDC |
+
+`settler.maxPerPeriod(termsId)` returns the ceiling on chain. Usage stays 16 bits (65,535 calls per buyer per day per terms id);
+that is what keeps the exhaustive check over every input possible.
+
+## Use it from a buyer agent (x402-style)
+
+```js
+import { paidFetch } from 'tapebill';                 // gateway/ in this repo: package "tapebill", exports ./buyer ./gateway ./settle
+import { privateKeyToAccount } from 'viem/accounts';
+const account = privateKeyToAccount(process.env.AGENT_KEY);
+const res = await paidFetch('https://tapebill-api.swiftbotlab.workers.dev/api/gas', { account, rpc: 'https://rpc.xlayer.tech', maxPerCall: 5000n, chainId: 196 });
+console.log(res.status, await res.json());           // 200 + data + billing { usage, cumulativeAmount, unsettled }
+```
+
+Install (not on npm yet): clone the repo, then `npm i ./tapebill/gateway` in your project. A provider puts its own API behind the
+same core with `createGateway({ rpc, settler, termsId, chainId, store, resources })` from `tapebill/gateway` (Node or Workers).
+
 ## Repository
 
 | Path | What |
 |---|---|
-| `circuit/terms.py` | Price-terms compiler: free quota, any number of tiers, cap -> NAND netlist (constant folding, CSD constant multipliers, dead-gate pruning) and the reference formula |
-| `sim/netlist.py`, `sim/chaincheck.py` | Netlist simulator and a read-only check that it equals the live `eval()` on 6 existing X Layer circuits of 9 to 1,204 gates (`sim/chaincheck.json`) |
-| `contracts/src/TapeBillSettler.sol` | Terms registry, gas-capped `quote()`, deposits, EIP-712 cumulative vouchers, `settle`, delayed withdrawals |
-| `contracts/test/TapeBill.t.sol` | 16 Foundry tests, run against the compiled netlist through a Solidity NAND interpreter with the same semantics as `eval()` |
-| `contracts/script/` | Mainnet tapeout + deploy scripts (refuse any chain but 196 and any quote that differs from the formula) |
-| `gateway/` | HTTP 402 gateway (`server.mjs`), buyer client (`buyer.mjs`), provider settlement (`settle.mjs`), end-to-end run (`e2e.sh`) |
-| `site/index.html` | The public page: live `quote()` and receipt checks from the browser, no build step, no external scripts |
-| `fork/rehearse.py` | Mainnet-fork rehearsal of mint + tapeout + `eval()` (`fork/rehearsal.json`); `deployments/196-fork.json` and `deployments/fork-rehearsal/` are fork results, not mainnet |
+| `circuit/terms.py` | Price-terms compiler: free quota, tiers, cap -> NAND netlist (24- or 32-bit output; constant folding, CSD constant multipliers, dead-gate pruning) and the reference formula; presets `demo`, `wide` (unit 1,000), `wide32` |
+| `circuit/test_terms.py` | 30 random price lists (24- and 32-bit), each checked on all 65,536 usages |
+| `sim/netlist.py`, `sim/chaincheck.py` | Netlist simulator and a read-only check that it equals the live `eval()` on X Layer circuits of 9 to 1,204 gates |
+| `contracts/src/TapeBillSettlerV2.sol` | Terms (circuit, unit, 24/32-bit), gas-capped `quote()`, `maxPerPeriod()`, deposits, EIP-712 vouchers that sign the amount, `settle`, delayed withdrawals |
+| `contracts/src/TapeBillSettler.sol` | V1, live since 1 Dec (kept for its receipts) |
+| `contracts/test/` | 35 Foundry tests (V1 16, V2 19) incl. fuzzed `quote()` == formula for all three compiled circuits, wrong-price and high-s vouchers refused |
+| `contracts/script/`, `run-*.sh` | Mainnet tapeout, V1 and V2 deploy scripts (refuse any chain but 196 and any quote that differs from the formula) |
+| `gateway/` | Package `tapebill`: 402 core (`core.mjs`), Node server, buyer client (`buyer.mjs`), provider settle (`settle.mjs`), gas oracle, `poc.mjs`, `live-run.mjs`, local `e2e.sh` |
+| `worker/` | The public endpoint: Cloudflare Worker + Durable Object around the same core |
+| `site/index.html` | The public page: live `quote()`, live 402 from the gateway, receipt checks, no build step |
 
 ## Run the tests
 
 Needs Foundry (forge, anvil, cast), Python 3.10+ and Node 20+.
 
 ```sh
-# 1. Contracts: 16 tests incl. a fuzz test that quote() equals the formula
-cd contracts && forge test
-
-# 2. Compiler: 30 random price lists, each checked on all 65,536 usages
-cd circuit && python3 test_terms.py
-
-# 3. Gateway end to end on a local anvil: 103 calls (100 free, 3 paid), replayed voucher -> 409,
-#    lying gateway -> refused by the buyer, one settle, chain shows usage 103 / paid 6000
-cd gateway && npm ci && bash e2e.sh
-
-# 4. Optional, read-only, needs internet: simulator vs live eval() on X Layer circuits
-cd sim && python3 chaincheck.py
+cd contracts && forge test                    # 35 tests (V1 16 + V2 19)
+cd circuit && python3 test_terms.py           # 30 random price lists x 65,536 usages; python3 terms.py demo|wide|wide32
+cd gateway && npm ci && bash e2e.sh           # local anvil: 103 calls, replay 409, settle 103/6000, then poc.mjs vs the local gateway
+cd gateway && npm run poc                     # the live mainnet endpoint, read-only, fresh key, no funds
 ```
 
-Results on 4 Dec 2026: 16/16 forge tests pass; 30/30 term sets exhaustive OK (586 to 3,923 gates); `E2E GREEN: settled usage 103, paid 6000`.
+Results on 7 Dec 2026: 35/35 forge tests; 30/30 term sets exhaustive OK (362 to 3,483 gates); `E2E GREEN: settled usage 103, paid 6000`;
+`poc.mjs` 11/11 against the local gateway and against the live endpoint.
 
 ## Who it is for, and how it makes money
 
 - **Providers** of per-call APIs sold to agents (market data, inference, scraping, checks) who want buyers to accept their bill
-  without a support ticket. They publish one circuit id instead of a pricing page.
+  without a support ticket. They publish one circuit id instead of a pricing page, and get vouchers that already say the amount.
 - **Buyer agents and their owners**, who get a spending rule they can verify before signing, and a deposit they can withdraw
   after a one-day delay that still covers calls already served.
-- **Revenue:** 0.3% of every settled amount goes to the protocol (`FEE_BPS = 30`, visible in the settle above). Price circuits are
-  shared public objects: one well-tested "100 free, then tiers, cap" circuit can serve many providers.
+- **Revenue:** 0.3% of every settled amount goes to the protocol (`FEE_BPS = 30`, visible in both settles above). Price circuits are
+  shared public objects: one well-tested "free quota, tiers, cap" circuit serves many providers, at different scales via `unit`.
+
+## How it relates to verification protocols
+
+Projects such as Overclock verify big circuits off chain with bonds and a dispute game. TapeBill sits one layer up: it is the
+product that moves money on a circuit's output (a price list, metered per call, settled in USDC). The two fit together; a priced
+service could use a verified circuit as its price list.
 
 ## Limits, stated plainly
 
-- One provider, one price list and one settled voucher (150 calls, 0.1 USDC) on mainnet so far. That proves the path; it is not traffic.
-- The 402 gateway has only run against a local anvil chain. The mainnet voucher was signed and settled by the Foundry script.
-- A price circuit takes 16 bits of usage (65,535 calls per buyer per day) and returns 24 bits (at most 16.77 USDC per day).
-  Bigger plans need a wider circuit.
-- `eval()` of the 1,143-gate circuit costs about 2.67M gas, so `settle` costs about 2.78M gas (about 0.00006 OKB at 0.02 gwei).
-  That is why settlement is one transaction per buyer per day, not per call.
+- Traction: one provider (us), and our own test buyer. Two settled vouchers on mainnet (150 calls on V1 on 1 Dec, 139 calls
+  through the public gateway on V2 on 7 Dec). No outside users yet.
+- A price circuit takes 16 bits of usage: 65,535 calls per buyer per day per terms id.
 - The provider carries the risk of calls served but not yet settled; the gateway serves only while the deposit covers them.
-- The gateway keeps vouchers in a JSON file and runs as one process.
+- Gas is paid in OKB by the provider at settle; at today's 0.02 gwei that is $0.0041 per buyer per day. A gas spike scales it.
 - The 0.3% fee and the fee address are fixed at deploy. The contracts are not audited.
-- The settler accepts any ERC-20 at deploy; the live one uses USDC on X Layer (a source comment still says USDT0).
+- The demo gateway serves a small gas oracle; it is not rate-limited beyond Cloudflare's own limits.
 
 ## Built for
 
-X Layer "Build X: TapeOut Accelerate" (OKX x TapeOut). Built from scratch during the event, 25 Nov to 4 Dec 2026: netlist decoding,
-the simulator, the compiler, the settler, the gateway, the mainnet tapeout and settlement. By Swift Bot Labs. MIT licence.
+X Layer "Build X: TapeOut Accelerate" (OKX x TapeOut). Built from scratch during the event, 25 Nov to 7 Dec 2026: netlist decoding,
+the simulator, the compiler, the settlers, the gateway, the mainnet tapeout and settlements. By Swift Bot Labs. MIT licence.

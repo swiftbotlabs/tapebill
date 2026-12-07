@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TapeBill: invoices an agent can check before it pays</title>
-<meta name="description" content="Pay-per-call billing on X Layer where the price list is a TapeOut circuit. Any buyer agent can recompute any invoice on chain before it pays.">
+<meta name="description" content="Pay-per-call APIs on X Layer where the price list is a TapeOut circuit. A live HTTP 402 endpoint; the buyer agent recomputes every bill on chain and signs for exactly that amount.">
 <meta name="theme-color" content="#07090d">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; connect-src https://rpc.xlayer.tech https://xlayerrpc.okx.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; connect-src https://rpc.xlayer.tech https://xlayerrpc.okx.com https://tapebill-api.swiftbotlab.workers.dev; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2307090d'/%3E%3Cpath d='M8 10h16M16 10v13' stroke='%23b8ff5c' stroke-width='3.2' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='23' r='2.6' fill='%2340e0ff'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -108,6 +108,19 @@ code{background:var(--bg2);border:1px solid var(--line);padding:1px 5px;border-r
 footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--dim);font-size:.86rem}
 footer .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-between}
 .nojs-note{font-size:.82rem;color:var(--dim);margin-top:10px}
+.term{background:#05070a;border:1px solid var(--line2);border-radius:12px;padding:14px;font:500 .84rem/1.6 var(--mono);color:#d6dde8;overflow-x:auto;white-space:pre;margin:0}
+.term .c{color:var(--dim)} .term .k{color:var(--lime)} .term .y{color:var(--amber)}
+.live402{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+.live402 div{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.live402 b{display:block;font:800 1.15rem var(--mono);color:var(--amber);overflow-wrap:anywhere}
+.live402 span{color:var(--muted);font-size:.8rem}
+.econ{width:100%;border-collapse:collapse;font-size:.9rem;margin-top:8px}
+.econ th,.econ td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.econ th:first-child,.econ td:first-child{text-align:left}
+.econ th{color:var(--muted);font-weight:600;font-size:.8rem}
+.tblwrap{overflow-x:auto}
+.brk.poc td:last-child{white-space:normal;width:44%;overflow-wrap:anywhere}
+@media (max-width:480px){.econ th,.econ td{white-space:normal;padding:7px 3px;font-size:.78rem}}
 
 @media (max-width:820px){
   .facts{grid-template-columns:repeat(2,1fr)}
@@ -116,6 +129,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-bet
 }
 @media (max-width:480px){
   .steps,.addr{grid-template-columns:1fr}
+  .live402{grid-template-columns:1fr 1fr}
   .state{grid-template-columns:1fr 1fr}
   .state div:last-child{grid-column:1/3}
   .hero{padding-top:38px}
@@ -136,22 +150,63 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-bet
 <div class="hero"><div class="wrap">
   <p class="eyebrow">Pay-per-call billing · X Layer</p>
   <h1>Invoices an agent can <em>check before it pays.</em></h1>
-  <p class="lead">TapeBill turns an API's price list into a TapeOut circuit on X Layer. Every bill is that circuit's answer. A buyer's agent asks the chain what the next call costs, refuses any other number, and the settlement contract pays exactly what the circuit says.</p>
+  <p class="lead">TapeBill turns an API's price list into a TapeOut circuit on X Layer. Every bill is that circuit's answer. A buyer's agent asks the chain what the next call costs, signs for exactly that amount, and the settlement contract pays only if the circuit agrees.</p>
   <div class="cta">
-    <a class="btn primary" href="#try">Ask the chain a price</a>
+    <a class="btn primary" href="#api">Call the paid API</a>
+    <a class="btn" href="#try">Ask the chain a price</a>
     <a class="btn" href="#proof">See the mainnet proof</a>
   </div>
   <div class="facts">
     <div class="fact"><b class="l">1,143</b><span>NAND gates: the price list, taped out on a live processor</span></div>
-    <div class="fact"><b class="c">7 / 7</b><span>mainnet transactions, status 1, linked below</span></div>
-    <div class="fact"><b>0.1 USDC</b><span>first real paid voucher settled (150 calls) = the circuit's quote</span></div>
-    <div class="fact"><b>0.3%</b><span>protocol fee on every settled amount</span></div>
+    <div class="fact"><b class="c">HTTP 402</b><span>a live paid API on mainnet you can curl now</span></div>
+    <div class="fact"><b>$0.004</b><span>gas for one settle: one per buyer per day, measured</span></div>
+    <div class="fact"><b>16,777</b><span>USDC per buyer per day on the same circuit (unit 1,000)</span></div>
   </div>
 </div></div>
 
+<section id="api"><div class="wrap">
+  <h2>A paid API you can call right now</h2>
+  <p class="sub">Our X Layer gas oracle sits behind TapeBill on mainnet. Call it without paying and it answers <code>402 Payment Required</code> with the terms and the price of your next call, read from the circuit. Pay with a voucher signed for exactly that price and it answers.</p>
+  <pre class="term"><span class="c"># 1. the paywall</span>
+<span class="k">curl</span> -i https://tapebill-api.swiftbotlab.workers.dev/api/gas
+<span class="c"># 2. the whole proof, fresh throwaway key, no funds</span>
+<span class="k">git</span> clone https://github.com/swiftbotlabs/tapebill
+<span class="k">cd</span> tapebill/gateway &amp;&amp; <span class="k">npm</span> i &amp;&amp; <span class="k">npm</span> run poc</pre>
+  <div class="card" style="margin-top:14px" aria-live="polite">
+    <label>The gateway answering this page just now</label>
+    <div class="live402">
+      <div><b id="g-code">402</b><span>HTTP status</span></div>
+      <div><b id="g-terms">0</b><span>terms id</span></div>
+      <div><b id="g-next">1</b><span>your next call (usage)</span></div>
+      <div><b id="g-quote">0.000000</b><span>USDC: quote() for it</span></div>
+    </div>
+    <p class="status" id="g-st">Expected answer shown. The live check runs when JavaScript is on.</p>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <label>What the PoC checks against the live endpoint</label>
+    <table class="brk poc">
+      <tr><td>Unpaid call</td><td>402 + terms</td></tr>
+      <tr><td>Gateway quote vs <code>settler.quote()</code> read by you</td><td>equal</td></tr>
+      <tr><td>Voucher signed for the right price</td><td>200, served</td></tr>
+      <tr><td>Voucher 1 unit off the price</td><td>402 PRICE_MISMATCH</td></tr>
+      <tr><td>Signed by another key / replayed</td><td>401 / 409</td></tr>
+      <tr><td>150 calls (0.1 USDC), no deposit</td><td>price ok, refused: no deposit</td></tr>
+      <tr><td>A gateway that inflates the quote</td><td>buyer refuses before signing</td></tr>
+    </table>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <label>Settlement cost, measured: one settle runs the 1,143-gate circuit (2.78M gas)</label>
+    <div class="tblwrap"><table class="econ">
+      <tr><th>Calls / buyer / day</th><th>Bill</th><th>Settle / day</th><th>Per call</th><th>Per-call transfers</th></tr>
+      <tr><td>150</td><td>0.10 USDC</td><td>$0.0041</td><td>$0.000027</td><td>$0.014</td></tr>
+      <tr><td>10,000</td><td>10.00 USDC</td><td>$0.0041</td><td>$0.0000004</td><td>$0.95</td></tr>
+    </table></div>
+    <p class="status" id="gas-st">At 0.02 gwei (X Layer <code>eth_gasPrice</code>, 7 Dec 2026) and OKB $73.42. Per-call transfers = one 65k-gas ERC-20 transfer per call.</p>
+  </div>
+</div></section>
 <section id="try"><div class="wrap">
   <h2>What do N calls cost today?</h2>
-  <p class="sub">This page calls <code>quote()</code> on the live settler with a read-only <code>eth_call</code> to a public X Layer RPC. No wallet, no server of ours in between.</p>
+  <p class="sub">This page calls <code>quote()</code> on the live V2 settler with a read-only <code>eth_call</code> to a public X Layer RPC. No wallet, no server of ours in between.</p>
   <div class="qgrid">
     <div class="card">
       <label for="usage">Calls so far today (0 to 65,535)</label>
@@ -173,7 +228,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-bet
         <tr><td>134 calls × 0.0015</td><td>0.201000</td></tr>
         <tr class="tot"><td>Formula total</td><td>2.201000</td></tr>
       </table>
-      <noscript><p class="nojs-note">JavaScript is off: these figures are the values read from the chain on 4 Dec 2026. Check them with <code>cast call 0x769D911D51B8A1d2Cb7E229024C2A7C47116DA6C "quote(uint256,uint256)(uint256)" 0 1234 --rpc-url https://rpc.xlayer.tech</code>.</p></noscript>
+      <noscript><p class="nojs-note">JavaScript is off: these figures are the values read from the chain on 4 Dec 2026. Check them with <code>cast call 0x88cd4B0cB5CDc1df23088C83b15CfA51cbA29976 "quote(uint256,uint256)(uint256)" 0 1234 --rpc-url https://rpc.xlayer.tech</code>.</p></noscript>
     </div>
   </div>
   <div class="card" style="margin-top:14px">
@@ -193,17 +248,26 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-bet
   <h2>How it works</h2>
   <p class="sub">The price is not a number the seller sends. It is a public circuit both sides can run.</p>
   <div class="steps">
-    <div class="step"><h3>Compile the price list</h3><p>Free quota, tiers and a cap compile into a NAND-only circuit: 16 bits of usage in, 24 bits of amount out. Tested on all 65,536 inputs.</p></div>
+    <div class="step"><h3>Compile the price list</h3><p>Free quota, tiers and a cap compile into a NAND-only circuit: 16 bits of usage in, 24 or 32 bits of amount out. Tested on all 65,536 inputs.</p></div>
     <div class="step"><h3>Tape it out</h3><p>The circuit lives on a TapeOut processor on X Layer. Anyone can run it with the read-only <code>eval()</code>.</p></div>
-    <div class="step"><h3>Pay with vouchers</h3><p>The buyer deposits once and signs a cumulative EIP-712 voucher per call. Its agent re-reads <code>quote()</code> and refuses any other price.</p></div>
-    <div class="step"><h3>Settle once a day</h3><p>The contract calls the circuit again and pays <code>quote(usage) − already paid</code>, minus 0.3%. Old vouchers can't be replayed.</p></div>
+    <div class="step"><h3>Sign the price</h3><p>The buyer deposits once and signs an EIP-712 voucher per call for the day's usage <em>and</em> amount. Its agent re-reads <code>quote()</code> and refuses any other price.</p></div>
+    <div class="step"><h3>Settle once a day</h3><p>The contract calls the circuit again and pays only if the signed amount equals <code>quote(usage)</code>: amount − already paid, minus 0.3%. Old vouchers can't be replayed.</p></div>
   </div>
 </div></section>
 
 <section id="proof"><div class="wrap">
   <h2>Live on X Layer mainnet</h2>
-  <p class="sub">Seven transactions on 1 Dec 2026, blocks 77,347,304 to 77,347,335. <span id="rcptnote">Each badge below is re-checked from the public RPC when the page loads.</span></p>
+  <p class="sub"><span id="rcptnote">Each badge below is re-checked from the public RPC when the page loads.</span></p>
+  <label>7 Dec 2026 · V2 settler + the public gateway</label>
   <ol class="proof" id="prooflist">
+    <li data-h="0xd8f0016e7da1fa1f72ca3287982798414c676f5b19eb7d261b71ba7fd75ddb81"><span class="what">Deploy TapeBillSettlerV2</span><a class="tx" href="https://web3.okx.com/explorer/x-layer/evm/tx/0xd8f0016e7da1fa1f72ca3287982798414c676f5b19eb7d261b71ba7fd75ddb81">0xd8f0016e7da1fa1f72ca3287982798414c676f5b19eb7d261b71ba7fd75ddb81</a><span class="meta">settler 0x88cd…9976 · vouchers sign the amount</span><span class="chk ok">status 1</span></li>
+    <li data-h="0x40a6478cd193f53e3e8032562566f2793c7a5622d2b4768f08c52f4143b0a594"><span class="what">Register terms 0: circuit 1, unit 1</span><a class="tx" href="https://web3.okx.com/explorer/x-layer/evm/tx/0x40a6478cd193f53e3e8032562566f2793c7a5622d2b4768f08c52f4143b0a594">0x40a6478cd193f53e3e8032562566f2793c7a5622d2b4768f08c52f4143b0a594</a><span class="meta">the demo price list, up to 16.77 USDC a day</span><span class="chk ok">status 1</span></li>
+    <li data-h="0xd6be7759560c9405b07df356d68c4d488c5ff13f62e9e403f9cb44f33fed0967"><span class="what">Register terms 1: same circuit, unit 1,000</span><a class="tx" href="https://web3.okx.com/explorer/x-layer/evm/tx/0xd6be7759560c9405b07df356d68c4d488c5ff13f62e9e403f9cb44f33fed0967">0xd6be7759560c9405b07df356d68c4d488c5ff13f62e9e403f9cb44f33fed0967</a><span class="meta">premium list, up to 16,777 USDC a day</span><span class="chk ok">status 1</span></li>
+    <li data-h="0xd3e1b0803ec6a78fe6948d35721a8ee77da18272d75375d008cf7354d0a54f32"><span class="what">Buyer deposits 0.078 USDC</span><a class="tx" href="https://web3.okx.com/explorer/x-layer/evm/tx/0xd3e1b0803ec6a78fe6948d35721a8ee77da18272d75375d008cf7354d0a54f32">0xd3e1b0803ec6a78fe6948d35721a8ee77da18272d75375d008cf7354d0a54f32</a><span class="meta">then 139 calls through the public gateway</span><span class="chk ok">status 1</span></li>
+    <li data-h="0x54746cf3168620baa6a79a601aded084b9614f6e65db43e581e3a037a2f2f87f"><span class="what">Settle the gateway's voucher: 139 calls</span><a class="tx" href="https://web3.okx.com/explorer/x-layer/evm/tx/0x54746cf3168620baa6a79a601aded084b9614f6e65db43e581e3a037a2f2f87f">0x54746cf3168620baa6a79a601aded084b9614f6e65db43e581e3a037a2f2f87f</a><span class="meta">0.078 USDC = quote(139) · 2,755,922 gas</span><span class="chk ok">status 1</span></li>
+  </ol>
+  <label style="margin-top:18px">1 Dec 2026 · first tapeout and V1 settle, blocks 77,347,304 to 77,347,335</label>
+  <ol class="proof" id="prooflist1">
     <li data-h="0x9792b25597c9bd204af4818a88921dafe4d1b3f355dac95a5184664b4c5498fe"><span class="what">Mint 1,153 NAND on ICAT-Flame Chip</span><a class="tx" href="https://web3.okx.com/explorer/x-layer/evm/tx/0x9792b25597c9bd204af4818a88921dafe4d1b3f355dac95a5184664b4c5498fe">0x9792b25597c9bd204af4818a88921dafe4d1b3f355dac95a5184664b4c5498fe</a><span class="meta">free mint, 0.00066 OKB protocol fee</span><span class="chk ok">status 1</span></li>
     <li data-h="0x0d559be4f14b97a328a09efb631f750f907235fdcbf2293550725914805ee7a6"><span class="what">Tape out the price circuit</span><a class="tx" href="https://web3.okx.com/explorer/x-layer/evm/tx/0x0d559be4f14b97a328a09efb631f750f907235fdcbf2293550725914805ee7a6">0x0d559be4f14b97a328a09efb631f750f907235fdcbf2293550725914805ee7a6</a><span class="meta">circuit id 1 · 1,143 gates · 16 in / 24 out</span><span class="chk ok">status 1</span></li>
     <li data-h="0xdb91540a26112ba9fdc39beebaa3da7b6388034665a9499c856f9d4ed5ec2703"><span class="what">Deploy TapeBillSettler</span><a class="tx" href="https://web3.okx.com/explorer/x-layer/evm/tx/0xdb91540a26112ba9fdc39beebaa3da7b6388034665a9499c856f9d4ed5ec2703">0xdb91540a26112ba9fdc39beebaa3da7b6388034665a9499c856f9d4ed5ec2703</a><span class="meta">settler 0x769D…DA6C</span><span class="chk ok">status 1</span></li>
@@ -213,13 +277,14 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-bet
     <li data-h="0x1edebaed20e488ea51ad8c004b8a212d3583f99f18773efe90dc2069bfc29a6b"><span class="what">Settle a signed voucher for 150 calls</span><a class="tx" href="https://web3.okx.com/explorer/x-layer/evm/tx/0x1edebaed20e488ea51ad8c004b8a212d3583f99f18773efe90dc2069bfc29a6b">0x1edebaed20e488ea51ad8c004b8a212d3583f99f18773efe90dc2069bfc29a6b</a><span class="meta">quote 0.1 USDC → 0.0997 provider, 0.0003 fee</span><span class="chk ok">status 1</span></li>
   </ol>
   <div class="addr">
-    <div><span>Settler</span><a href="https://web3.okx.com/explorer/x-layer/evm/address/0x769D911D51B8A1d2Cb7E229024C2A7C47116DA6C">0x769D911D51B8A1d2Cb7E229024C2A7C47116DA6C</a></div>
+    <div><span>Settler V2</span><a href="https://web3.okx.com/explorer/x-layer/evm/address/0x88cd4B0cB5CDc1df23088C83b15CfA51cbA29976">0x88cd4B0cB5CDc1df23088C83b15CfA51cbA29976</a></div>
+    <div><span>Settler V1</span><a href="https://web3.okx.com/explorer/x-layer/evm/address/0x769D911D51B8A1d2Cb7E229024C2A7C47116DA6C">0x769D911D51B8A1d2Cb7E229024C2A7C47116DA6C</a></div>
     <div><span>ICAT-Flame Chip (circuits)</span><a href="https://web3.okx.com/explorer/x-layer/evm/address/0x244fA5B479096A8f3493b3Dbb9122b7DB18D15c8">0x244fA5B479096A8f3493b3Dbb9122b7DB18D15c8</a></div>
   </div>
   <div class="state" aria-live="polite">
-    <div><b id="s-usage">150</b><span>calls settled, terms 0</span></div>
-    <div><b id="s-paid">0.100000</b><span>USDC paid by the buyer</span></div>
-    <div><b id="s-bal">0.100000</b><span>USDC deposit still in the settler</span></div>
+    <div><b id="s-usage">150</b><span>calls settled on V1, 1 Dec</span></div>
+    <div><b id="s-paid">0.100000</b><span>USDC paid on V1</span></div>
+    <div><b id="s-v2">139</b><span>calls through the gateway settled on V2, 7 Dec</span></div>
   </div>
   <p class="nojs-note" id="statenote">Values read on 4 Dec 2026.</p>
 </div></section>
@@ -241,10 +306,10 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-bet
 <section id="limits"><div class="wrap">
   <h2>Limits, stated plainly</h2>
   <ul class="limits">
-    <li>One provider, one price list and one settled voucher on mainnet so far. It proves the path; it is not traffic yet.</li>
-    <li>The HTTP 402 gateway has run end to end on a local chain (103 calls, replay and lying-quote refusals); the mainnet voucher was settled by script.</li>
-    <li>A price circuit takes up to 65,535 calls per buyer per day and returns at most 16.77 USDC per day.</li>
-    <li>One <code>settle</code> costs about 2.78M gas (about 0.00006 OKB at 0.02 gwei), so settlement is daily, not per call.</li>
+    <li>Traction: one provider (us) and our own test buyer. Two settled vouchers on mainnet (150 calls on 1 Dec, 139 calls through the public gateway on 7 Dec). No outside users yet.</li>
+    <li>A price circuit takes up to 65,535 calls per buyer per day per terms id.</li>
+    <li>Gas is paid in OKB by the provider at settle: $0.004 per buyer per day at today's 0.02 gwei. A gas spike scales it.</li>
+    <li>The provider carries calls served but not yet settled; the gateway serves only while the deposit covers them.</li>
     <li>Not audited.</li>
   </ul>
 </div></section>
@@ -259,10 +324,12 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-bet
 (() => {
   "use strict";
   const RPCS = ["https://rpc.xlayer.tech", "https://xlayerrpc.okx.com"];
-  const SETTLER = "0x769d911d51b8a1d2cb7e229024c2a7c47116da6c";
+  const SETTLER = "0x88cd4b0cb5cdc1df23088c83b15cfa51cba29976";
+  const SETTLER1 = "0x769d911d51b8a1d2cb7e229024c2a7c47116da6c";
+  const GATEWAY = "https://tapebill-api.swiftbotlab.workers.dev";
   const USDC = "0xb6ceceab302e2e4948951ee7843fc24e92933061";
   const BUYER = "169cf5f747dbd961698f6d8154ca36a2078970ed";
-  const REPO_URL = ""; // set when the repository is public
+  const REPO_URL = "https://github.com/swiftbotlabs/tapebill";
   const TERMS = { free: 100, tiers: [[1000, 2000], [4000, 1500], [null, 1000]], cap: 10000000 };
   const $ = (id) => document.getElementById(id);
   const pad = (n) => BigInt(n).toString(16).padStart(64, "0");
@@ -341,7 +408,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-bet
   $("ask").addEventListener("click", ask);
 
   async function receipts() {
-    const items = [...document.querySelectorAll("#prooflist li")];
+    const items = [...document.querySelectorAll(".proof li")];
     items.forEach((li) => { const c = li.querySelector(".chk"); c.className = "chk"; c.textContent = "checking…"; });
     let good = 0;
     await Promise.all(items.map(async (li) => {
@@ -359,15 +426,37 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-bet
     try {
       const [blk, per, bal] = await Promise.all([
         rpc("eth_blockNumber", []),
-        call(SETTLER, "0x24f15bde" + pad(0) + BUYER.padStart(64, "0") + pad(1)),
-        call(USDC, "0x70a08231" + SETTLER.slice(2).padStart(64, "0")),
+        call(SETTLER1, "0x24f15bde" + pad(0) + BUYER.padStart(64, "0") + pad(1)),
+        call(SETTLER, "0x24f15bde" + pad(0) + BUYER.padStart(64, "0") + pad(20794)),
       ]);
       $("blk").textContent = "block " + fmt(parseInt(blk, 16));
-      $("s-usage").textContent = fmt(word(per, 0)); $("s-paid").textContent = usdc(word(per, 1)); $("s-bal").textContent = usdc(word(bal, 0));
+      $("s-usage").textContent = fmt(word(per, 0)); $("s-paid").textContent = usdc(word(per, 1)); $("s-v2").textContent = fmt(word(bal, 0));
       $("statenote").textContent = "Read live at block " + fmt(parseInt(blk, 16)) + ".";
     } catch { $("blk").textContent = "live"; }
   }
-  receipts(); state(); ask();
+  async function gateway() {
+    const st = $("g-st");
+    try {
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 9000);
+      const r = await fetch(GATEWAY + "/api/gas", { signal: ctl.signal }); clearTimeout(t);
+      const j = await r.json(); const a = (j.accepts || [])[0] || {};
+      $("g-code").textContent = String(r.status); $("g-terms").textContent = String(a.termsId ?? "?");
+      $("g-next").textContent = String(a.nextUsage ?? "?"); $("g-quote").textContent = a.cumulativeQuote != null ? usdc(a.cumulativeQuote) : "?";
+      if (r.status !== 402 || !a.settler) throw new Error("unexpected");
+      const live = word(await call(a.settler, "0x315f1a41" + pad(a.termsId) + pad(a.nextUsage)), 0);
+      const ok = live === BigInt(a.cumulativeQuote) && a.settler.toLowerCase() === SETTLER;
+      st.className = "status " + (ok ? "ok" : "bad");
+      st.textContent = (ok ? "✓ 402 from the gateway; its quote = quote() read by your browser from X Layer" : "✗ the gateway quote differs from the chain") + " · " + new Date().toISOString().slice(11, 19) + " UTC";
+    } catch { st.className = "status bad"; st.textContent = "Could not reach the gateway from this browser. Try the curl line above."; }
+  }
+  async function gas() {
+    try {
+      const gp = Number(BigInt(await rpc("eth_gasPrice", []))) / 1e9;
+      const usd = 2781861 * gp * 1e-9 * 73.42;
+      $("gas-st").textContent = "Gas price now " + gp.toFixed(3) + " gwei (your browser, X Layer RPC): one settle = $" + usd.toFixed(4) + " at OKB $73.42 (7 Dec). Per-call transfers = one 65k-gas ERC-20 transfer per call.";
+    } catch {}
+  }
+  receipts(); state(); ask(); gateway(); gas();
   setInterval(async () => { try { $("blk").textContent = "block " + fmt(parseInt(await rpc("eth_blockNumber", []), 16)); } catch {} }, 6000);
 })();
 </script>

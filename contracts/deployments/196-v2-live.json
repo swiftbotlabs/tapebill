@@ -1,0 +1,24 @@
+{
+  "chainId": 196,
+  "settler": "0x88cd4B0cB5CDc1df23088C83b15CfA51cbA29976",
+  "termsId": 0,
+  "gateway": "https://tapebill-api.swiftbotlab.workers.dev",
+  "buyer": "0x169cf5f747dBd961698f6D8154cA36a2078970eD",
+  "txs": {
+    "settle": "0x54746cf3168620baa6a79a601aded084b9614f6e65db43e581e3a037a2f2f87f"
+  },
+  "callsThisRun": 107,
+  "settleGasUsed": "2755922",
+  "period": 20794,
+  "usage": "139",
+  "paid": "78000",
+  "voucher": {
+    "buyer": "0x169cf5f747dBd961698f6D8154cA36a2078970eD",
+    "period": 20794,
+    "usage": "139",
+    "amount": "78000",
+    "deadline": "1796863173",
+    "signature": "0xc57e3146641064393da0377a9342fbff5a9e19dda6384d4126151fca8ead277655746d61c812e1ec697e03b6347bb152fecd7ef9a2588c31dcb002ac3e43d8821c"
+  },
+  "at": "2026-12-07T00:39:38.189Z"
+}
