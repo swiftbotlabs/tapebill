@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """TapeBill terms compiler: a provider's price terms -> one NAND-only TapeOut netlist.
 
-The circuit takes the period's usage (number of calls, 16 bits) and outputs the amount due (micro-USDT, 24 bits, LSB first, the
-on-chain eval() packing). The terms are baked in as constants, so each provider's terms are ONE public circuit id that anyone can
+The circuit takes the period's usage (number of calls, 16 bits) and outputs the amount due (24 or 32 bits, LSB first, the
+on-chain eval() packing), counted in the terms' `unit` of token base units (default 1 = micro-USDC; TapeBillSettlerV2 multiplies
+the circuit output by the unit registered with the terms, so unit 1,000 with 24 bits covers up to 16,777 USDC per period). The terms are baked in as constants, so each provider's terms are ONE public circuit id that anyone can
 eval() for free to recompute any invoice:
 
     amount = min(cap, sum over tiers of unit_price_i * clamp(usage - free - start_i, 0, length_i))
@@ -10,6 +11,7 @@ eval() for free to recompute any invoice:
 Constants are folded at build time (a bit that is a known 0/1 never becomes a gate), which keeps the circuit small.
 
     python3 terms.py demo          # build the demo terms, print gate count, test exhaustively (all 65,536 usages)
+    python3 terms.py wide|wide32   # the wide-range examples (unit 1000 / 32-bit output); or a path to a terms JSON file
 """
 import json, sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "sim"))
@@ -181,11 +183,19 @@ def amount_ref(usage, terms):
     return min(total, terms["cap"])
 
 
+def amount_bits(terms):
+    """Output width of the price circuit: 24 (default, the live demo) or 32 bits."""
+    n = int(terms.get("amount_bits", AMOUNT_BITS))
+    assert n in (24, 32), "amount_bits must be 24 or 32"
+    return n
+
+
 def compile_terms(terms):
     for t in terms["tiers"][:-1]:
         assert t.get("length"), "only the last tier may be open-ended"
     assert amount_ref((1 << USAGE_BITS) - 1, {**terms, "cap": 1 << 60}) < (1 << 40)
-    assert terms["cap"] < (1 << AMOUNT_BITS)
+    nbits = amount_bits(terms)
+    assert terms["cap"] < (1 << nbits)
     b = C(USAGE_BITS)
     u = [b.s(b.inp(i)) for i in range(USAGE_BITS)]
     bl = lambda v: max(1, int(v).bit_length())
@@ -225,9 +235,9 @@ def compile_terms(terms):
     else:
         total = b.mul_const(total, g, bl(tmax * g)); tmax *= g
         out = b.clamp_const(total, terms["cap"], len(total)) if tmax > terms["cap"] else total
-    out = (list(out) + [0] * AMOUNT_BITS)[:AMOUNT_BITS]
+    out = (list(out) + [0] * nbits)[:nbits]
     nl = b.finish_bits(out)
-    return nl, USAGE_BITS, AMOUNT_BITS
+    return nl, USAGE_BITS, nbits
 
 
 def check_exhaustive(nl, terms):
@@ -242,25 +252,41 @@ def check_exhaustive(nl, terms):
         sig.append(v)
     for e in els:
         sig.append(mask ^ (sig[e.a] & sig[e.b]))
-    outs = sig[-AMOUNT_BITS:]
+    nbits = amount_bits(terms)
+    outs = sig[-nbits:]
     bad = 0
     for x in range(n):
-        got = sum(((outs[j] >> x) & 1) << j for j in range(AMOUNT_BITS))
+        got = sum(((outs[j] >> x) & 1) << j for j in range(nbits))
         if got != amount_ref(x, terms):
             bad += 1
             if bad <= 5: print("MISMATCH usage", x, "got", got, "want", amount_ref(x, terms))
     return bad
 
 
-DEMO = {  # a market-data API: first 100 calls free, then 2,000 micro-USDT (0.002 USDT) per call for 1,000 calls,
-          # 1,500 for the next 4,000, 1,000 beyond; at most 10 USDT per period
+DEMO = {  # a market-data API: first 100 calls free, then 2,000 micro-USDC (0.002 USDC) per call for 1,000 calls,
+          # 1,500 for the next 4,000, 1,000 beyond; at most 10 USDC per period
     "name": "demo-market-data-v1", "free": 100,
     "tiers": [{"length": 1000, "unit_price": 2000}, {"length": 4000, "unit_price": 1500}, {"unit_price": 1000}],
     "cap": 10_000_000,
 }
 
+WIDE = {  # wholesale terms in units of 1,000 micro-USDC (0.001 USDC; register with unit=1000): 0.05 USDC/call for 10,000 calls,
+          # then 0.03; at most 2,500 USDC per period (24-bit output x unit 1000 -> up to 16,777.215 USDC per period)
+    "name": "wholesale-unit1000-v1", "unit": 1000, "free": 0,
+    "tiers": [{"length": 10000, "unit_price": 50}, {"unit_price": 30}],
+    "cap": 2_500_000,
+}
+
+WIDE32 = {  # 32-bit output in micro-USDC (unit 1): 0.02 USDC/call after 1,000 free, at most 1,000 USDC per period
+    "name": "pro-32bit-v1", "amount_bits": 32, "free": 1000,
+    "tiers": [{"unit_price": 20000}],
+    "cap": 1_000_000_000,
+}
+PRESETS = {"demo": DEMO, "wide": WIDE, "wide32": WIDE32}
+
 if __name__ == "__main__":
-    terms = json.load(open(sys.argv[2])) if len(sys.argv) > 2 else DEMO
+    arg = sys.argv[1] if len(sys.argv) > 1 else "demo"
+    terms = json.load(open(arg)) if os.path.isfile(arg) else PRESETS[arg]
     nl, nin, nout = compile_terms(terms)
     gates = len(nl) // 7
     print(json.dumps({"terms": terms["name"], "gates": gates, "bytes": len(nl), "nIn": nin, "nOut": nout,

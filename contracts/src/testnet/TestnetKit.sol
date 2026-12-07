@@ -37,7 +37,7 @@ contract NetlistCircuits is ICircuits {
     }
 }
 
-/// TESTNET ONLY: anyone can mint. Stands in for USDT where X Layer testnet has no USDT route.
+/// LOCAL/TESTNET ONLY: anyone can mint. Stands in for USDC (6 decimals) where no real token route exists.
 contract MockUSDT is IERC20 {
     string public constant name = "TapeBill Test USD (testnet, no value)";
     string public constant symbol = "tUSD";

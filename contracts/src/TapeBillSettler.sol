@@ -14,7 +14,7 @@ interface IERC20 {
 
 /// @title TapeBillSettler
 /// @notice Pay-per-call billing where the PRICE FORMULA is a public TapeOut circuit. A provider registers "terms" = (circuits
-///         contract, circuit id). A buyer deposits USDT and signs cumulative usage vouchers (EIP-712). Settling asks the circuit
+///         contract, circuit id). A buyer deposits USDC (any ERC-20 fixed at deploy) and signs cumulative usage vouchers (EIP-712). Settling asks the circuit
 ///         what that usage costs (eval, gas-capped) and pays the difference since the last settle. Anyone can recompute any invoice
 ///         for free with quote(), which is the same eval() call.
 contract TapeBillSettler {
@@ -43,7 +43,7 @@ contract TapeBillSettler {
     bytes32 public constant VOUCHER_TYPEHASH =
         keccak256("Voucher(uint256 termsId,address buyer,uint32 period,uint256 usage,uint256 deadline)");
 
-    IERC20 public immutable token;         // USDT0 on X Layer
+    IERC20 public immutable token;         // the settlement token (USDC on X Layer in the live deployment)
     address public immutable feeTo;
     bytes32 public immutable DOMAIN_SEPARATOR;
 

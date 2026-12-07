@@ -1,0 +1,11 @@
+{
+  "chainId": 196,
+  "circuitId": 1,
+  "circuits": "0x244fA5B479096A8f3493b3Dbb9122b7DB18D15c8",
+  "feeTo": "0x1e9ad398C4254709201766f41e8B50dd666c6E00",
+  "provider": "0x1b3a0048FE1c4b55B27De450E4112d9b174Ad04e",
+  "settler": "0x88cd4B0cB5CDc1df23088C83b15CfA51cbA29976",
+  "termsDemo": 0,
+  "termsPremium": 1,
+  "token": "0xB6CEceAB302E2E4948951eE7843FC24E92933061"
+}

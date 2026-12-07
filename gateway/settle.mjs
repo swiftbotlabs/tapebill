@@ -1,24 +1,33 @@
-// Provider: settle the latest voucher of every buyer for finished periods (or all with --all). Run by the provider; tested on local anvil.
-// Env: RPC, SETTLER, TERMS_ID, STORE, PROVIDER_KEY (in-process only).
-import fs from 'node:fs';
-import { createPublicClient, createWalletClient, http as transport, parseSignature, getAddress } from 'viem';
+// Provider: settle a buyer's latest accepted voucher, fetched from the gateway (GET /api/voucher), in ONE tx for the whole period.
+// Re-checks on chain before sending: signed amount == quote(usage) and usage > already settled. The provider key stays in-process.
+// Usage: RPC=.. SETTLER=.. TERMS_ID=0 PROVIDER_KEY=.. node settle.mjs <gateway base URL> <buyer> [period]
+import { createPublicClient, createWalletClient, http, parseSignature, getAddress } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { SETTLER_ABI, periodOf } from './lib.mjs';
 
-const RPC = process.env.RPC; const SETTLER = getAddress(process.env.SETTLER); const TERMS_ID = BigInt(process.env.TERMS_ID || '0');
-const store = JSON.parse(fs.readFileSync(process.env.STORE || './vouchers.json', 'utf8'));
-const account = privateKeyToAccount(process.env.PROVIDER_KEY);
-const pub = createPublicClient({ transport: transport(RPC) });
-const chain = { id: await pub.getChainId(), name: 'x', nativeCurrency: { name: 'OKB', symbol: 'OKB', decimals: 18 }, rpcUrls: { default: { http: [RPC] } } };
-const wallet = createWalletClient({ account, chain, transport: transport(RPC) });
-const all = process.argv.includes('--all');
-for (const v of Object.values(store)) {
-  if (!all && v.period >= periodOf()) continue;
-  const [settledUsage] = await pub.readContract({ address: SETTLER, abi: SETTLER_ABI, functionName: 'periods', args: [TERMS_ID, v.buyer, v.period] });
-  if (settledUsage >= BigInt(v.usage)) continue;
+export async function settleLatest({ rpc, settler, termsId, providerKey, gateway, buyer, period = periodOf() }) {
+  const pub = createPublicClient({ transport: http(rpc) });
+  const id = await pub.getChainId();
+  const chain = { id, name: `chain-${id}`, nativeCurrency: { name: 'OKB', symbol: 'OKB', decimals: 18 }, rpcUrls: { default: { http: [rpc] } } };
+  const wallet = createWalletClient({ account: privateKeyToAccount(providerKey), chain, transport: http(rpc) });
+  const r = await fetch(`${gateway.replace(/\/+$/, '')}/api/voucher?buyer=${getAddress(buyer)}&period=${period}`);
+  if (r.status !== 200) throw new Error(`gateway has no voucher: ${r.status} ${await r.text()}`);
+  const { voucher: v } = await r.json();
+  const S = getAddress(settler), T = BigInt(termsId);
+  const [settledUsage] = await pub.readContract({ address: S, abi: SETTLER_ABI, functionName: 'periods', args: [T, getAddress(v.buyer), Number(v.period)] });
+  if (settledUsage >= BigInt(v.usage)) return { skipped: true, reason: `already settled up to ${settledUsage}`, voucher: v };
+  const q = await pub.readContract({ address: S, abi: SETTLER_ABI, functionName: 'quote', args: [T, BigInt(v.usage)] });
+  if (q !== BigInt(v.amount)) throw new Error(`voucher amount ${v.amount} != quote ${q}`);
   const s = parseSignature(v.signature);
-  const hash = await wallet.writeContract({ address: SETTLER, abi: SETTLER_ABI, functionName: 'settle',
-    args: [TERMS_ID, v.buyer, v.period, BigInt(v.usage), BigInt(v.deadline), Number(s.v ?? 27n + BigInt(s.yParity)), s.r, s.s] });
-  const r = await pub.waitForTransactionReceipt({ hash });
-  console.log(`settled ${v.buyer} period ${v.period} usage ${v.usage}: ${r.status} ${hash}`);
+  const hash = await wallet.writeContract({ address: S, abi: SETTLER_ABI, functionName: 'settle',
+    args: [T, getAddress(v.buyer), Number(v.period), BigInt(v.usage), BigInt(v.amount), BigInt(v.deadline), Number(s.v ?? 27n + BigInt(s.yParity)), s.r, s.s] });
+  const rc = await pub.waitForTransactionReceipt({ hash });
+  return { hash, status: rc.status, gasUsed: rc.gasUsed, voucher: v };
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const [gateway, buyer, period] = process.argv.slice(2);
+  const out = await settleLatest({ rpc: process.env.RPC, settler: process.env.SETTLER, termsId: process.env.TERMS_ID || '0',
+    providerKey: process.env.PROVIDER_KEY, gateway, buyer, period: period ? Number(period) : undefined });
+  console.log(JSON.stringify(out, (_, x) => (typeof x === 'bigint' ? x.toString() : x)));
 }

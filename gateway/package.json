@@ -1,8 +1,9 @@
 {
-  "name": "tapebill-gateway",
-  "version": "1.0.0",
-  "description": "TapeBill HTTP 402 gateway, buyer client and settler for pay-per-call APIs priced by a TapeOut circuit",
+  "name": "tapebill",
+  "version": "2.0.0",
+  "description": "TapeBill: pay-per-call HTTP 402 billing where the price is a public TapeOut circuit on X Layer. Buyer client (paidFetch), gateway core, provider settle.",
   "scripts": {
+    "poc": "node poc.mjs",
     "e2e": "bash e2e.sh"
   },
   "author": "Swift Bot Labs",
@@ -10,6 +11,41 @@
   "dependencies": {
     "viem": "^2.58.7"
   },
-  "private": true,
-  "type": "module"
+  "type": "module",
+  "main": "buyer.mjs",
+  "exports": {
+    ".": "./buyer.mjs",
+    "./buyer": "./buyer.mjs",
+    "./gateway": "./core.mjs",
+    "./settle": "./settle.mjs",
+    "./lib": "./lib.mjs"
+  },
+  "files": [
+    "buyer.mjs",
+    "core.mjs",
+    "lib.mjs",
+    "settle.mjs",
+    "oracle.mjs",
+    "poc.mjs",
+    "README.md"
+  ],
+  "bin": {
+    "tapebill-poc": "poc.mjs"
+  },
+  "keywords": [
+    "x402",
+    "http-402",
+    "x-layer",
+    "tapeout",
+    "pay-per-call",
+    "eip-712"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/swiftbotlabs/tapebill.git",
+    "directory": "gateway"
+  },
+  "engines": {
+    "node": ">=20"
+  }
 }

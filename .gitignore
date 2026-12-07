@@ -9,3 +9,7 @@ contracts/broadcast/
 .env*
 vouchers.json
 fork/relay-xlayer.mjs
+.wrangler/
+contracts/deployments/31337*.json
+contracts/deployments/*fork*.json
+README.md.tmpl
