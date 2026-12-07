@@ -1,13 +1,33 @@
 # TapeBill
 
-**Pay-per-call APIs where the price list is a TapeOut circuit on X Layer: the buyer's agent recomputes every bill on chain and signs for exactly that amount.**
+**TapeBill turns an API's price list into a TapeOut circuit, so a buyer's AI agent can check every bill before it pays, and X Layer settles only the amount the circuit computes.**
+
+```console
+$ curl -i https://tapebill-api.swiftbotlab.workers.dev/api/gas
+HTTP/2 402
+x-tapebill-scheme: tapebill-v2
+
+{ "x402Version": 1, "error": "PAYMENT_REQUIRED", "resource": "/api/gas",
+  "accepts": [{ "scheme": "tapebill-v2", "chainId": 196, "settler": "0x88cd4B0cB5CDc1df23088C83b15CfA51cbA29976",
+                "termsId": "0", "nextUsage": "1", "cumulativeQuote": "0", "thisCallCosts": "0", ... }] }
+```
+(abridged: the full answer also carries the EIP-712 domain and voucher types to sign.)
+
+One transaction settled 139 paid calls made through that endpoint:
+[0x54746cf3…f87f on the X Layer explorer](https://web3.okx.com/explorer/x-layer/evm/tx/0x54746cf3168620baa6a79a601aded084b9614f6e65db43e581e3a037a2f2f87f)
+(0.078 USDC, the amount `quote(139)` returns, for $0.004 of gas).
+
+| | |
+|---|---|
+| TapeOut processor | circuits contract [`0x244fA5B479096A8f3493b3Dbb9122b7DB18D15c8`](https://web3.okx.com/explorer/x-layer/evm/address/0x244fA5B479096A8f3493b3Dbb9122b7DB18D15c8) (ICAT-Flame Chip), **circuit ID 1**: 1,143 NAND, 16 in / 24 out |
+| Settlement contract | TapeBillSettlerV2 [`0x88cd4B0cB5CDc1df23088C83b15CfA51cbA29976`](https://web3.okx.com/explorer/x-layer/evm/address/0x88cd4B0cB5CDc1df23088C83b15CfA51cbA29976) |
+| Paid API (HTTP 402) | `https://tapebill-api.swiftbotlab.workers.dev` |
+| Website | [apps.swiftbotlab.workers.dev/tapebill](https://apps.swiftbotlab.workers.dev/tapebill/): live quotes, receipts, and **compile your own price list** in the browser |
+| Demo video | [https://youtu.be/cuLan1_18rQ](https://youtu.be/cuLan1_18rQ) |
+| Be a buyer in one click | the website's "Make a paid-path call as a new buyer": a key made in your browser reads the 402, checks `quote()` on chain, signs the voucher, gets served (first 100 calls a day are free) |
+| Prove it yourself | `git clone https://github.com/swiftbotlabs/tapebill && cd tapebill/gateway && npm i && npm run poc` (fresh throwaway key, no funds, 11 checks) |
 
 ![TapeBill page at 390 px](docs/site-390.png)
-
-> [!NOTE]
-> **Live on X Layer mainnet.** Try the paid API right now: `curl -i https://tapebill-api.swiftbotlab.workers.dev/api/gas` answers `402 Payment Required` with the
-> terms id and the on-chain quote for your next call. One command proves the rest with a fresh throwaway key and no funds:
-> `git clone https://github.com/swiftbotlabs/tapebill && cd tapebill/gateway && npm i && npm run poc`
 
 ## The problem
 
@@ -21,6 +41,8 @@ Disputes end in screenshots.
 1. **Price terms become a circuit.** `circuit/terms.py` compiles a price list (free calls, tiers, cap) into a NAND-only netlist:
    16 bits of usage in, 24 or 32 bits of amount out. The demo terms compile to **1,143 NAND gates**, checked against the plain
    formula on **all 65,536 inputs**.
+   The same compiler runs in the browser (`site/compiler.js`, on the website): it emits byte-identical netlists to `terms.py`
+   (`node circuit/test_compiler_js.mjs 200`), and our live terms reproduce circuit 1's exact bytes.
 2. **The circuit is taped out on TapeOut.** It lives on a live X Layer processor (ICAT-Flame Chip) as circuit id 1. Anyone can run it
    with the processor's read-only `eval()`.
 3. **`quote()` is the invoice.** `TapeBillSettlerV2.quote(termsId, usage)` packs the usage into bits, calls `eval()` with a gas cap,
@@ -168,6 +190,8 @@ same core with `createGateway({ rpc, settler, termsId, chainId, store, resources
 |---|---|
 | `circuit/terms.py` | Price-terms compiler: free quota, tiers, cap -> NAND netlist (24- or 32-bit output; constant folding, CSD constant multipliers, dead-gate pruning) and the reference formula; presets `demo`, `wide` (unit 1,000), `wide32` |
 | `circuit/test_terms.py` | 30 random price lists (24- and 32-bit), each checked on all 65,536 usages |
+| `circuit/test_buyer_js.mjs` | the in-browser buyer (`site/buyer.js`: keccak, secp256k1, EIP-712, no libraries) vs viem: 25 fresh keys, digests equal, signatures recover to the buyer, low-s |
+| `circuit/test_compiler_js.mjs` | the in-browser compiler vs `terms.py` on 200 random price lists: same bytes; 42 also run exhaustively in JS |
 | `sim/netlist.py`, `sim/chaincheck.py` | Netlist simulator and a read-only check that it equals the live `eval()` on X Layer circuits of 9 to 1,204 gates |
 | `contracts/src/TapeBillSettlerV2.sol` | Terms (circuit, unit, 24/32-bit), gas-capped `quote()`, `maxPerPeriod()`, deposits, EIP-712 vouchers that sign the amount, `settle`, delayed withdrawals |
 | `contracts/src/TapeBillSettler.sol` | V1, live since 1 Dec (kept for its receipts) |
@@ -184,11 +208,13 @@ Needs Foundry (forge, anvil, cast), Python 3.10+ and Node 20+.
 ```sh
 cd contracts && forge test                    # 35 tests (V1 16 + V2 19)
 cd circuit && python3 test_terms.py           # 30 random price lists x 65,536 usages; python3 terms.py demo|wide|wide32
+node circuit/test_compiler_js.mjs 200          # in-browser compiler == terms.py, byte for byte
+node circuit/test_buyer_js.mjs                # in-browser buyer signatures == viem (run after gateway npm ci)
 cd gateway && npm ci && bash e2e.sh           # local anvil: 103 calls, replay 409, settle 103/6000, then poc.mjs vs the local gateway
 cd gateway && npm run poc                     # the live mainnet endpoint, read-only, fresh key, no funds
 ```
 
-Results on 7 Dec 2026: 35/35 forge tests; 30/30 term sets exhaustive OK (362 to 3,483 gates); `E2E GREEN: settled usage 103, paid 6000`;
+Results on 7 Dec 2026: 35/35 forge tests; 30/30 term sets exhaustive OK (362 to 3,483 gates); 200/200 JS = Python netlists; `E2E GREEN: settled usage 103, paid 6000`;
 `poc.mjs` 11/11 against the local gateway and against the live endpoint.
 
 ## Who it is for, and how it makes money

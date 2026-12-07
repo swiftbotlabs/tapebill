@@ -122,6 +122,29 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-bet
 .brk.poc td:last-child{white-space:normal;width:44%;overflow-wrap:anywhere}
 @media (max-width:480px){.econ th,.econ td{white-space:normal;padding:7px 3px;font-size:.78rem}}
 
+.term.hook{margin:0 0 12px;max-width:640px;white-space:pre-wrap;overflow-wrap:anywhere}
+.settled{color:#c9d2df;margin:0 0 22px;max-width:62ch;overflow-wrap:anywhere}
+.bnote{color:var(--muted);font-size:.9rem;margin:0 0 4px}
+.blog{margin:12px 0 0;padding-left:20px;font:500 .84rem/1.5 var(--mono);color:#c9d2df}
+.blog li{margin:5px 0;overflow-wrap:anywhere}
+.blog li.ok::marker{color:var(--lime)} .blog li.bad{color:var(--bad)}
+.blog pre{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font-size:.78rem;max-height:9.5em;overflow:auto}
+.cgrid{display:grid;grid-template-columns:1.05fr 1fr;gap:14px}
+.tiers{display:grid;gap:8px;margin:0 0 12px}
+.tier{display:grid;grid-template-columns:1fr 1fr 42px;gap:8px;align-items:end}
+.t-del{height:42px;padding:0;font-size:1.1rem}
+#c-steps{white-space:pre-wrap;overflow-wrap:anywhere}
+.tier label,.frow label{font-size:.76rem;margin:0 0 4px}
+input.sm,select.sm{width:100%;min-width:0;font:600 .98rem var(--mono);padding:9px 10px;border-radius:9px;border:1px solid var(--line2);background:var(--bg2);color:var(--fg)}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
+.frow.one{grid-template-columns:1fr}
+.mini{font:600 .82rem var(--mono);padding:9px 10px;border-radius:9px;border:1px solid var(--line2);background:var(--bg2);color:var(--fg);cursor:pointer}
+.mini:hover{border-color:var(--lime)} .mini[disabled]{opacity:.4;cursor:default}
+.cres .big{font:800 clamp(1.8rem,7vw,2.4rem)/1 var(--mono);color:var(--cyan);margin:4px 0 6px}
+.cres .big small{font-size:.9rem;color:var(--muted);font-weight:600}
+.dl{display:inline-block;margin-top:12px}
+.match{color:var(--lime);font-weight:650;margin-top:10px;font-size:.9rem}
+@media (max-width:820px){.cgrid{grid-template-columns:1fr}}
 @media (max-width:820px){
   .facts{grid-template-columns:repeat(2,1fr)}
   .steps{grid-template-columns:repeat(2,1fr)}
@@ -150,10 +173,14 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-bet
 <div class="hero"><div class="wrap">
   <p class="eyebrow">Pay-per-call billing · X Layer</p>
   <h1>Invoices an agent can <em>check before it pays.</em></h1>
-  <p class="lead">TapeBill turns an API's price list into a TapeOut circuit on X Layer. Every bill is that circuit's answer. A buyer's agent asks the chain what the next call costs, signs for exactly that amount, and the settlement contract pays only if the circuit agrees.</p>
+  <p class="lead">Your API's price list becomes a public circuit on X Layer. Buyer agents pay per call over HTTP 402, and the contract settles only the amount that circuit computes.</p>
+  <pre class="term hook"><span class="c"># try it: no wallet, no sign-up</span>
+<span class="k">curl</span> -i https://tapebill-api.swiftbotlab.workers.dev/api/gas
+<span class="y">HTTP/2 402</span>  <span class="c">+ the terms and the exact price of your next call</span></pre>
+  <p class="settled">Then one transaction settles a whole day: <a href="https://web3.okx.com/explorer/x-layer/evm/tx/0x54746cf3168620baa6a79a601aded084b9614f6e65db43e581e3a037a2f2f87f">139 paid calls, settled in tx 0x54746cf3…f87f</a> for $0.004 of gas.</p>
   <div class="cta">
     <a class="btn primary" href="#api">Call the paid API</a>
-    <a class="btn" href="#try">Ask the chain a price</a>
+    <a class="btn" href="#build">Compile your own price list</a>
     <a class="btn" href="#proof">See the mainnet proof</a>
   </div>
   <div class="facts">
@@ -182,6 +209,12 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-bet
     </div>
     <p class="status" id="g-st">Expected answer shown. The live check runs when JavaScript is on.</p>
   </div>
+  <div class="card" style="margin-top:14px" aria-live="polite">
+    <label>Or be a buyer from this page: the first 100 calls a day are free</label>
+    <p class="bnote">Makes a throwaway key in your browser (it never leaves the page), reads the 402, checks the price against <code>quote()</code> on chain itself, signs the EIP-712 voucher and calls again. This page only ever signs a price of 0.</p>
+    <button class="ask" id="b-go" type="button">Make a paid-path call as a new buyer</button>
+    <ol class="blog" id="b-log"><li>Nothing yet. Needs JavaScript; or run <code>npm run poc</code> from the repo.</li></ol>
+  </div>
   <div class="card" style="margin-top:14px">
     <label>What the PoC checks against the live endpoint</label>
     <table class="brk poc">
@@ -202,6 +235,60 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-bet
       <tr><td>10,000</td><td>10.00 USDC</td><td>$0.0041</td><td>$0.0000004</td><td>$0.95</td></tr>
     </table></div>
     <p class="status" id="gas-st">At 0.02 gwei (X Layer <code>eth_gasPrice</code>, 7 Dec 2026) and OKB $73.42. Per-call transfers = one 65k-gas ERC-20 transfer per call.</p>
+  </div>
+</div></section>
+<section id="build"><div class="wrap">
+  <h2>Compile your own price list</h2>
+  <p class="sub">Type your terms and this page compiles them into a NAND circuit, the same compiler that made our live circuit, then runs it on all 65,536 possible usages and checks every answer against your formula. It runs in your browser: no wallet, no keys, nothing sent.</p>
+  <div class="cgrid">
+    <div class="card">
+      <div class="frow">
+        <div><label for="c-free">Free calls per day</label><input class="sm" id="c-free" type="number" min="0" max="65535" step="1" value="100"></div>
+        <div><label for="c-cap">Daily cap (USDC)</label><input class="sm" id="c-cap" type="number" min="0" step="any" value="10"></div>
+      </div>
+      <label>Tiers, in order (leave the last tier's calls empty: it runs to the cap)</label>
+      <div class="tiers" id="c-tiers"></div>
+      <div class="frow">
+        <button class="mini" id="c-add" type="button">+ tier</button>
+        <button class="mini" id="c-demo" type="button">Our live terms</button>
+      </div>
+      <div class="frow one">
+        <div><label for="c-unit">Billing unit and range</label>
+        <select class="sm" id="c-unit">
+          <option value="1:24">0.000001 USDC · max 16.77 a day</option>
+          <option value="1000:24">0.001 USDC · max 16,777 a day</option>
+          <option value="1:32">0.000001 USDC · 32-bit · max 4,294 a day</option>
+        </select></div>
+      </div>
+      <button class="ask" id="c-go" type="button">Compile and test</button>
+    </div>
+    <div class="card cres" aria-live="polite">
+      <label>Your price circuit</label>
+      <div class="big" id="c-gates">1,143 <small>NAND gates</small></div>
+      <p class="status" id="c-st">The live terms compile to 1,143 gates. Press "Compile and test" to run it here.</p>
+      <table class="brk" id="c-out">
+        <tr><td>Inputs / outputs</td><td>16 / 24 bits</td></tr>
+        <tr><td>Netlist</td><td>8,001 bytes</td></tr>
+        <tr><td>Settle gas (estimate)</td><td>~2.76M gas · $0.004</td></tr>
+      </table>
+      <div class="frow" style="margin-top:12px">
+        <div><label for="c-n">Price check: calls</label><input class="sm" id="c-n" type="number" min="0" max="65535" step="1" value="1234"></div>
+        <div><label>Circuit says</label><div class="sm mono" id="c-q" style="padding:9px 0;font-weight:700;color:var(--lime)">2.201 USDC</div></div>
+      </div>
+      <p class="match" id="c-match"></p>
+      <a class="btn dl" id="c-dl" href="#build" download="price.netlist.hex">Download netlist (.hex)</a>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <label>Take it live on X Layer: four calls, about $0.15 of OKB in fees and gas (as charged for circuit 1)</label>
+    <pre class="term" id="c-steps"><span class="c"># 1. free-mint NAND transistors on the ICAT-Flame Chip (one per gate + spares)</span>
+Transistors.mint(0, <span class="y" id="c-s1">1153</span>)
+<span class="c"># 2. tape out: your circuit id comes back</span>
+Circuits(0x244fA5B479096A8f3493b3Dbb9122b7DB18D15c8).tapeout(netlist, 16, <span class="y" id="c-s2">24</span>)
+<span class="c"># 3. register the terms on the settler: anyone can, it is permissionless</span>
+TapeBillSettlerV2(0x88cd…9976).registerTerms(circuits, id, evalGas, <span class="y" id="c-s3">1</span>)
+<span class="c"># 4. point the gateway at it</span>
+TERMS_ID = "&lt;your terms id&gt;"   <span class="c"># worker/wrangler.toml, then ./worker/deploy.sh</span></pre>
   </div>
 </div></section>
 <section id="try"><div class="wrap">
@@ -317,9 +404,403 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-bet
 
 <footer><div class="wrap">
   <span>TapeBill by Swift Bot Labs · built for X Layer Build X: TapeOut Accelerate</span>
+  <span><a href="https://youtu.be/cuLan1_18rQ">Demo video</a></span>
   <span id="links">Open source (MIT)</span>
 </div></footer>
 
+<script>
+/* TapeBill price-list compiler, in the browser. A line-by-line port of circuit/terms.py (constant folding, CSD multipliers,
+   prune, finish_bits) + a 32-way bit-parallel simulator for the exhaustive check. Same input -> byte-identical netlist
+   (tested against the Python compiler on random terms: circuit/test_compiler_js.mjs). No keys, no network, no writes. */
+(function (root) {
+  "use strict";
+  const USAGE_BITS = 16;
+  // A "bit" is 0 or 1 (a constant) or a live signal index >= 2 (0 and 1 are also the constant signal indices).
+  const isC = (x) => x === 0 || x === 1;
+  const bitLength = (v) => { let n = 0; while (v >= 1) { v = Math.floor(v / 2); n++; } return n; };
+  const bl = (v) => Math.max(1, bitLength(v));
+  const bitOf = (k, i) => Math.floor(k / 2 ** i) % 2;
+  const pad = (xs, w) => { const o = xs.slice(0, w); while (o.length < w) o.push(0); return o; };
+  const gcd = (a, b) => { while (b) { [a, b] = [b, a % b]; } return a; };
+
+  function Builder(nIn) {
+    this.nIn = nIn; this.els = []; this.next = 2 + nIn; this.memo = new Map();
+  }
+  const B = Builder.prototype;
+  B.inp = function (i) { return 2 + i; };
+  B.nand = function (a, b) { this.els.push([a, b]); this.next += 1; return this.next - 1; };
+  B.NAND = function (a, b) {
+    if (a === 0 || b === 0) return 1;
+    if (a === 1 && b === 1) return 0;
+    if (a === 1) return this.NOT(b);
+    if (b === 1) return this.NOT(a);
+    const key = "n" + Math.min(a, b) + "," + Math.max(a, b);
+    if (!this.memo.has(key)) this.memo.set(key, this.nand(a, b));
+    return this.memo.get(key);
+  };
+  B.NOT = function (a) {
+    if (isC(a)) return 1 - a;
+    const key = "t" + a;
+    if (!this.memo.has(key)) {
+      const s = this.nand(a, a);
+      this.memo.set(key, s);
+      this.memo.set("t" + s, a);
+    }
+    return this.memo.get(key);
+  };
+  B.AND = function (a, b) { return this.NOT(this.NAND(a, b)); };
+  B.OR = function (a, b) { return this.NAND(this.NOT(a), this.NOT(b)); };
+  B.XOR = function (a, b) {
+    if (isC(a) && isC(b)) return a ^ b;
+    if (a === 0) return b;
+    if (b === 0) return a;
+    if (a === 1) return this.NOT(b);
+    if (b === 1) return this.NOT(a);
+    if (a === b) return 0;
+    const t = this.NAND(a, b);
+    return this.NAND(this.NAND(a, t), this.NAND(b, t));
+  };
+  B.MUX = function (sel, a, b) { // sel ? b : a
+    if (sel === 0) return a;
+    if (sel === 1) return b;
+    if (a === b) return a;
+    if (a === 0 && b === 1) return sel;
+    if (a === 1 && b === 0) return this.NOT(sel);
+    return this.NAND(this.NAND(a, this.NOT(sel)), this.NAND(b, sel));
+  };
+  B.fullAdd = function (a, b, c) {
+    if (!isC(a) && !isC(b) && !isC(c)) {
+      const t1 = this.NAND(a, b), t2 = this.NAND(a, t1), t3 = this.NAND(b, t1), s1 = this.NAND(t2, t3);
+      const t4 = this.NAND(s1, c), t5 = this.NAND(s1, t4), t6 = this.NAND(c, t4);
+      return [this.NAND(t5, t6), this.NAND(t1, t4)];
+    }
+    const s1 = this.XOR(a, b);
+    const s = this.XOR(s1, c);
+    const carry = this.OR(this.AND(a, b), this.AND(s1, c));
+    return [s, carry];
+  };
+  B.sub = function (xs, ys, w) {
+    xs = pad(xs, w); ys = pad(ys, w);
+    const out = []; let c = 1;
+    for (let i = 0; i < w; i++) { const r = this.fullAdd(xs[i], this.NOT(ys[i]), c); out.push(r[0]); c = r[1]; }
+    return out;
+  };
+  B.add = function (xs, ys, w) {
+    xs = pad(xs, w); ys = pad(ys, w);
+    const out = []; let c = 0;
+    for (let i = 0; i < w; i++) { const r = this.fullAdd(xs[i], ys[i], c); out.push(r[0]); c = r[1]; }
+    return out;
+  };
+  B.subConst = function (xs, k, w) {
+    xs = pad(xs, w);
+    const out = []; let c = 1;
+    for (let i = 0; i < w; i++) { const r = this.fullAdd(xs[i], 1 - bitOf(k, i), c); out.push(r[0]); c = r[1]; }
+    return [out, this.NOT(c)];
+  };
+  B.geConst = function (xs, k, w) { return this.NOT(this.subConst(xs, k, w)[1]); };
+  function csd(k) {
+    const out = []; let i = 0;
+    while (k) {
+      if (k % 2) { const d = 2 - (k % 4); out.push([i, d]); k -= d; }
+      k /= 2; i++;
+    }
+    return out;
+  }
+  B.mulConst = function (xs, k, w) {
+    const digits = csd(k);
+    let acc = new Array(w).fill(0);
+    const sh = (i) => new Array(i).fill(0).concat(xs);
+    for (const [i, d] of digits) if (d > 0) acc = this.add(acc, sh(i), w);
+    for (const [i, d] of digits) if (d < 0) acc = this.sub(acc, sh(i), w);
+    return acc;
+  };
+  B.clampConst = function (xs, k, w) {
+    const over = this.geConst(xs, k + 1, w);
+    const p = pad(xs, w);
+    return p.map((a, i) => this.MUX(over, a, bitOf(k, i)));
+  };
+  B.finishBits = function (bits) {
+    let one = null;
+    if (bits.some(isC)) { const t = this.nand(2, 2); one = this.nand(2, t); }
+    const pre = bits.map((b) => (b === 1 ? this.nand(one, one) : b === 0 ? one : this.nand(b, b)));
+    for (const p of pre) { this.els.push([p, p]); this.next += 1; }
+    return prune(this.els, this.nIn, bits.length);
+  };
+
+  function prune(els, nIn, nOut) {
+    const base = 2 + nIn;
+    const live = new Uint8Array(base + els.length);
+    for (let s = base + els.length - nOut; s < base + els.length; s++) live[s] = 1;
+    for (let k = els.length - 1; k >= 0; k--) if (live[base + k]) { live[els[k][0]] = 1; live[els[k][1]] = 1; }
+    const idx = new Int32Array(base + els.length);
+    for (let i = 0; i < base; i++) idx[i] = i;
+    const out = [];
+    for (let k = 0; k < els.length; k++) if (live[base + k]) {
+      idx[base + k] = base + out.length;
+      out.push([idx[els[k][0]], idx[els[k][1]]]);
+    }
+    return out;
+  }
+
+  function encode(gates) { // opcode 0x00 NAND, a:u24, b:u24 big-endian
+    const nl = new Uint8Array(gates.length * 7);
+    gates.forEach(([a, b], g) => {
+      const o = g * 7;
+      nl[o + 1] = a >> 16; nl[o + 2] = (a >> 8) & 255; nl[o + 3] = a & 255;
+      nl[o + 4] = b >> 16; nl[o + 5] = (b >> 8) & 255; nl[o + 6] = b & 255;
+    });
+    return nl;
+  }
+
+  function amountRef(usage, terms) {
+    const b = Math.max(usage - terms.free, 0);
+    let total = 0, start = 0;
+    for (const t of terms.tiers) {
+      const L = t.length == null ? null : t.length;
+      const u = L === null ? Math.max(b - start, 0) : Math.min(Math.max(b - start, 0), L);
+      total += u * t.unit_price;
+      if (L === null) break;
+      start += L;
+    }
+    return Math.min(total, terms.cap);
+  }
+
+  function validate(terms) {
+    const int = (v) => Number.isSafeInteger(v) && v >= 0;
+    const nbits = terms.amount_bits == null ? 24 : terms.amount_bits;
+    if (nbits !== 24 && nbits !== 32) throw new Error("output width must be 24 or 32 bits");
+    if (!int(terms.free) || terms.free > 65535) throw new Error("free calls must be 0 to 65,535");
+    if (!Array.isArray(terms.tiers) || terms.tiers.length < 1 || terms.tiers.length > 8) throw new Error("1 to 8 tiers");
+    terms.tiers.forEach((t, i) => {
+      if (!int(t.unit_price) || t.unit_price < 1 || t.unit_price > 2 ** 24) throw new Error(`tier ${i + 1}: price must be 1 to 16,777,216 units`);
+      const last = i === terms.tiers.length - 1;
+      if (!last && !(int(t.length) && t.length >= 1)) throw new Error(`tier ${i + 1}: only the last tier may be open-ended`);
+      if (t.length != null && !(int(t.length) && t.length >= 1 && t.length <= 65535)) throw new Error(`tier ${i + 1}: length must be 1 to 65,535`);
+    });
+    if (!int(terms.cap) || terms.cap < 1 || terms.cap >= 2 ** nbits) throw new Error(`cap must be 1 to ${(2 ** nbits - 1).toLocaleString("en-US")} units for a ${nbits}-bit output`);
+    if (amountRef(65535, { ...terms, cap: 2 ** 52 }) >= 2 ** 40) throw new Error("uncapped total too large (keep 65,535 calls under 2^40 units)");
+    return nbits;
+  }
+
+  function compile(terms) {
+    const nbits = validate(terms);
+    const b = new Builder(USAGE_BITS);
+    const u = []; for (let i = 0; i < USAGE_BITS; i++) u.push(b.inp(i));
+    const umax = 2 ** USAGE_BITS - 1;
+    const [diff, neg] = b.subConst(u, terms.free, USAGE_BITS);
+    const bmax = Math.max(umax - terms.free, 0);
+    const billable = diff.map((d) => b.MUX(neg, d, 0)).slice(0, bl(bmax));
+    let g = 0; for (const t of terms.tiers) g = gcd(g, t.unit_price);
+    const capScaledFirst = terms.cap % g === 0;
+    let total = [0], tmax = 0, start = 0;
+    for (const t of terms.tiers) {
+      let part;
+      if (start) { const [d, n] = b.subConst(billable, start, billable.length); part = d.map((x) => b.MUX(n, x, 0)); }
+      else part = billable.slice();
+      let pmax = Math.max(bmax - start, 0);
+      if (t.length != null) {
+        if (pmax > t.length) part = b.clampConst(part, t.length, part.length);
+        pmax = Math.min(pmax, t.length); start += t.length;
+      }
+      part = part.slice(0, bl(pmax));
+      const k = t.unit_price / g;
+      const prodMax = pmax * k;
+      const prod = b.mulConst(part, k, bl(prodMax));
+      tmax += prodMax;
+      total = b.add(total, prod, bl(tmax));
+    }
+    let out;
+    if (capScaledFirst) {
+      const capk = terms.cap / g;
+      if (tmax > capk) { total = b.clampConst(total, capk, total.length); tmax = capk; }
+      total = b.mulConst(total, g, bl(tmax * g)); tmax *= g;
+      out = total;
+    } else {
+      total = b.mulConst(total, g, bl(tmax * g)); tmax *= g;
+      out = tmax > terms.cap ? b.clampConst(total, terms.cap, total.length) : total;
+    }
+    out = pad(out, nbits);
+    const gates = b.finishBits(out);
+    return { netlist: encode(gates), gates: gates.length, nIn: USAGE_BITS, nOut: nbits };
+  }
+
+  // Evaluate the netlist for all 65,536 usages, 32 at a time (one bit lane per usage), and compare with the formula.
+  function checkExhaustive(nl, terms, nOut) {
+    const G = nl.length / 7, base = 2 + USAGE_BITS, N = base + G;
+    const A = new Int32Array(G), Bb = new Int32Array(G);
+    for (let g = 0; g < G; g++) {
+      const o = g * 7;
+      if (nl[o] !== 0) throw new Error("not a NAND-only netlist");
+      A[g] = (nl[o + 1] << 16) | (nl[o + 2] << 8) | nl[o + 3];
+      Bb[g] = (nl[o + 4] << 16) | (nl[o + 5] << 8) | nl[o + 6];
+      if (A[g] >= base + g || Bb[g] >= base + g) throw new Error("gate reads a later signal");
+    }
+    const sig = new Int32Array(N);
+    let bad = 0, first = null;
+    for (let chunk = 0; chunk < 2048; chunk++) {
+      sig[0] = 0; sig[1] = -1;
+      for (let i = 0; i < USAGE_BITS; i++) {
+        let v = 0;
+        for (let lane = 0; lane < 32; lane++) if (((chunk * 32 + lane) >> i) & 1) v |= 1 << lane;
+        sig[2 + i] = v;
+      }
+      for (let g = 0; g < G; g++) sig[base + g] = ~(sig[A[g]] & sig[Bb[g]]);
+      for (let lane = 0; lane < 32; lane++) {
+        let got = 0;
+        for (let j = 0; j < nOut; j++) if ((sig[N - nOut + j] >>> lane) & 1) got += 2 ** j;
+        const x = chunk * 32 + lane, want = amountRef(x, terms);
+        if (got !== want) { bad++; if (!first) first = { usage: x, got, want }; }
+      }
+    }
+    return { bad, first };
+  }
+
+  const hex = (nl) => Array.from(nl, (x) => x.toString(16).padStart(2, "0")).join("");
+  root.TapeBillCompiler = { compile, checkExhaustive, amountRef, validate, hex, USAGE_BITS };
+})(typeof window !== "undefined" ? window : globalThis);
+
+</script>
+<script>
+/* TapeBill buyer in the browser: a throwaway secp256k1 key, EIP-712 voucher signing (low-s, v = 27/28) and keccak-256, in plain
+   JavaScript with no libraries. Used by the website's "call it as a new buyer" button. The key is made in the page and never sent.
+   Tested against viem (recoverTypedDataAddress) in circuit/test_buyer_js.mjs. */
+(function (root) {
+  "use strict";
+  // ---- keccak-256 ----
+  const RC = [1n, 0x8082n, 0x800000000000808an, 0x8000000080008000n, 0x808bn, 0x80000001n, 0x8000000080008081n, 0x8000000000008009n,
+    0x8an, 0x88n, 0x80008009n, 0x8000000an, 0x8000808bn, 0x800000000000008bn, 0x8000000000008089n, 0x8000000000008003n,
+    0x8000000000008002n, 0x8000000000000080n, 0x800an, 0x800000008000000an, 0x8000000080008081n, 0x8000000000008080n,
+    0x80000001n, 0x8000000080008008n];
+  const RCh = RC.map((x) => Number(x >> 32n) >>> 0), RCl = RC.map((x) => Number(x & 0xffffffffn) >>> 0);
+  const ROT = [0, 1, 62, 28, 27, 36, 44, 6, 55, 20, 3, 10, 43, 25, 39, 41, 45, 15, 21, 8, 18, 2, 61, 56, 14];
+  function keccakF(sh, sl) {
+    const bh = new Uint32Array(25), bl = new Uint32Array(25), ch = new Uint32Array(5), cl = new Uint32Array(5);
+    for (let round = 0; round < 24; round++) {
+      for (let x = 0; x < 5; x++) { ch[x] = sh[x] ^ sh[x + 5] ^ sh[x + 10] ^ sh[x + 15] ^ sh[x + 20]; cl[x] = sl[x] ^ sl[x + 5] ^ sl[x + 10] ^ sl[x + 15] ^ sl[x + 20]; }
+      for (let x = 0; x < 5; x++) {
+        const h1 = ch[(x + 1) % 5], l1 = cl[(x + 1) % 5];
+        const dh = ch[(x + 4) % 5] ^ ((h1 << 1) | (l1 >>> 31)), dl = cl[(x + 4) % 5] ^ ((l1 << 1) | (h1 >>> 31));
+        for (let y = 0; y < 25; y += 5) { sh[y + x] ^= dh; sl[y + x] ^= dl; }
+      }
+      for (let x = 0; x < 5; x++) for (let y = 0; y < 5; y++) {
+        const i = x + 5 * y, r = ROT[i], j = y + 5 * ((2 * x + 3 * y) % 5);
+        let h = sh[i], l = sl[i];
+        if (r >= 32) { const t = h; h = l; l = t; }
+        const rr = r % 32;
+        if (rr) { const t = h; h = (h << rr) | (l >>> (32 - rr)); l = (l << rr) | (t >>> (32 - rr)); }
+        bh[j] = h; bl[j] = l;
+      }
+      for (let y = 0; y < 25; y += 5) for (let x = 0; x < 5; x++) {
+        sh[y + x] = bh[y + x] ^ (~bh[y + (x + 1) % 5] & bh[y + (x + 2) % 5]);
+        sl[y + x] = bl[y + x] ^ (~bl[y + (x + 1) % 5] & bl[y + (x + 2) % 5]);
+      }
+      sh[0] ^= RCh[round]; sl[0] ^= RCl[round];
+    }
+  }
+  function keccak256(bytes) {
+    const rate = 136, sh = new Uint32Array(25), sl = new Uint32Array(25);
+    const padLen = rate - (bytes.length % rate);
+    const m = new Uint8Array(bytes.length + padLen); m.set(bytes); m[bytes.length] ^= 1; m[m.length - 1] ^= 0x80;
+    for (let off = 0; off < m.length; off += rate) {
+      for (let i = 0; i < rate / 8; i++) {
+        const o = off + i * 8;
+        sl[i] ^= (m[o] | (m[o + 1] << 8) | (m[o + 2] << 16) | (m[o + 3] << 24)) >>> 0;
+        sh[i] ^= (m[o + 4] | (m[o + 5] << 8) | (m[o + 6] << 16) | (m[o + 7] << 24)) >>> 0;
+      }
+      keccakF(sh, sl);
+    }
+    const out = new Uint8Array(32);
+    for (let i = 0; i < 4; i++) for (let b = 0; b < 4; b++) { out[i * 8 + b] = (sl[i] >>> (8 * b)) & 255; out[i * 8 + 4 + b] = (sh[i] >>> (8 * b)) & 255; }
+    return out;
+  }
+
+  // ---- bytes helpers ----
+  const enc = new TextEncoder();
+  const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  const fromHex = (h) => { h = h.replace(/^0x/, ""); const o = new Uint8Array(h.length / 2); for (let i = 0; i < o.length; i++) o[i] = parseInt(h.substr(2 * i, 2), 16); return o; };
+  const concat = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let p = 0; for (const x of a) { o.set(x, p); p += x.length; } return o; };
+  const u256 = (v) => fromHex(BigInt(v).toString(16).padStart(64, "0"));
+  const toBig = (b) => BigInt("0x" + (hex(b) || "0"));
+
+  // ---- secp256k1 ----
+  const P = 0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2fn;
+  const N = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
+  const G = [0x79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798n, 0x483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8n];
+  const mod = (a, m) => { const r = a % m; return r >= 0n ? r : r + m; };
+  function inv(a, m) { let [x0, x1, r0, r1] = [1n, 0n, mod(a, m), m]; while (r1) { const q = r0 / r1; [r0, r1] = [r1, r0 - q * r1]; [x0, x1] = [x1, x0 - q * x1]; } return mod(x0, m); }
+  // Jacobian coordinates; null = point at infinity
+  function dbl(p) {
+    if (!p) return null; const [X, Y, Z] = p; if (Y === 0n) return null;
+    const S = mod(4n * X * Y * Y, P), M = mod(3n * X * X, P);
+    const X3 = mod(M * M - 2n * S, P), Y3 = mod(M * (S - X3) - 8n * Y * Y * Y * Y, P), Z3 = mod(2n * Y * Z, P);
+    return [X3, Y3, Z3];
+  }
+  function addJ(p, q) {
+    if (!p) return q; if (!q) return p;
+    const [X1, Y1, Z1] = p, [X2, Y2, Z2] = q;
+    const Z1Z1 = mod(Z1 * Z1, P), Z2Z2 = mod(Z2 * Z2, P);
+    const U1 = mod(X1 * Z2Z2, P), U2 = mod(X2 * Z1Z1, P), S1 = mod(Y1 * Z2 * Z2Z2, P), S2 = mod(Y2 * Z1 * Z1Z1, P);
+    if (U1 === U2) return S1 === S2 ? dbl(p) : null;
+    const H = mod(U2 - U1, P), R = mod(S2 - S1, P), HH = mod(H * H, P), HHH = mod(H * HH, P), V = mod(U1 * HH, P);
+    const X3 = mod(R * R - HHH - 2n * V, P), Y3 = mod(R * (V - X3) - S1 * HHH, P), Z3 = mod(Z1 * Z2 * H, P);
+    return [X3, Y3, Z3];
+  }
+  function mulG(k) {
+    let r = null, a = [G[0], G[1], 1n];
+    while (k > 0n) { if (k & 1n) r = addJ(r, a); a = dbl(a); k >>= 1n; }
+    const zi = inv(r[2], P), zi2 = mod(zi * zi, P);
+    return [mod(r[0] * zi2, P), mod(r[1] * zi2 * zi, P)];
+  }
+  function randomScalar() {
+    for (;;) { const b = new Uint8Array(32); crypto.getRandomValues(b); const k = toBig(b); if (k > 0n && k < N) return k; }
+  }
+  function addressOf(d) {
+    const [x, y] = mulG(d);
+    const h = hex(keccak256(concat(u256(x), u256(y)))).slice(24);
+    const ch = hex(keccak256(enc.encode(h)));
+    return "0x" + Array.from(h, (c, i) => (parseInt(ch[i], 16) >= 8 ? c.toUpperCase() : c)).join("");
+  }
+  function sign(digest, d) {
+    const z = toBig(digest);
+    for (;;) {
+      const k = randomScalar();
+      const [x, y] = mulG(k);
+      const r = mod(x, N); if (r === 0n) continue;
+      let s = mod(inv(k, N) * (z + r * d), N); if (s === 0n) continue;
+      let rec = Number(y & 1n) | (x >= N ? 2 : 0);
+      if (s > N / 2n) { s = N - s; rec ^= 1; }  // low-s: the settler refuses high-s signatures
+      return "0x" + hex(u256(r)) + hex(u256(s)) + (27 + rec).toString(16);
+    }
+  }
+
+  // ---- EIP-712 voucher ----
+  const T_DOMAIN = keccak256(enc.encode("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"));
+  const T_VOUCHER = keccak256(enc.encode("Voucher(uint256 termsId,address buyer,uint32 period,uint256 usage,uint256 amount,uint256 deadline)"));
+  function voucherDigest(dom, m) {
+    const ds = keccak256(concat(T_DOMAIN, keccak256(enc.encode(dom.name)), keccak256(enc.encode(dom.version)), u256(dom.chainId), u256(BigInt(dom.verifyingContract))));
+    const sh = keccak256(concat(T_VOUCHER, u256(m.termsId), u256(BigInt(m.buyer)), u256(m.period), u256(m.usage), u256(m.amount), u256(m.deadline)));
+    return keccak256(concat(new Uint8Array([0x19, 0x01]), ds, sh));
+  }
+  const b64u = (s) => btoa(String.fromCharCode(...enc.encode(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+  function newBuyer() {
+    const d = randomScalar();
+    const address = addressOf(d);
+    return {
+      address,
+      // a voucher header for the offer in a 402 answer (the caller checks the price against the chain first)
+      voucher(offer, deadline) {
+        const m = { termsId: BigInt(offer.termsId), buyer: address, period: BigInt(offer.period), usage: BigInt(offer.nextUsage), amount: BigInt(offer.cumulativeQuote), deadline: BigInt(deadline) };
+        const dom = { name: offer.domain.name, version: offer.domain.version, chainId: BigInt(offer.domain.chainId), verifyingContract: offer.domain.verifyingContract };
+        const signature = sign(voucherDigest(dom, m), d);
+        return b64u(JSON.stringify({ termsId: m.termsId.toString(), buyer: address, period: Number(m.period), usage: m.usage.toString(), amount: m.amount.toString(), deadline: m.deadline.toString(), signature }));
+      },
+    };
+  }
+  root.TapeBillBuyer = { newBuyer, keccak256, voucherDigest, sign, addressOf, hex };
+})(typeof window !== "undefined" ? window : globalThis);
+
+</script>
 <script>
 (() => {
   "use strict";
@@ -456,6 +937,154 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-bet
       $("gas-st").textContent = "Gas price now " + gp.toFixed(3) + " gwei (your browser, X Layer RPC): one settle = $" + usd.toFixed(4) + " at OKB $73.42 (7 Dec). Per-call transfers = one 65k-gas ERC-20 transfer per call.";
     } catch {}
   }
+
+  // ---- compile your own price list (window.TapeBillCompiler: site/compiler.js, a port of circuit/terms.py) ----
+  const LIVE_TERMS = { free: 100, cap: 10, unit: "1:24", tiers: [[1000, 0.002], [4000, 0.0015], [null, 0.001]] };
+  let compiled = null, dlUrl = null;
+  function tierRow(calls, price) {
+    const d = document.createElement("div"); d.className = "tier";
+    d.innerHTML = '<div><label>Calls in tier</label><input class="sm t-len" type="number" min="1" max="65535" step="1" placeholder="the rest"></div>' +
+      '<div><label>USDC per call</label><input class="sm t-price" type="number" min="0" step="any"></div>' +
+      '<button class="mini t-del" type="button" aria-label="Remove this tier" title="Remove this tier">×</button>';
+    d.querySelector(".t-len").value = calls == null ? "" : String(calls);
+    d.querySelector(".t-price").value = String(price);
+    d.querySelector(".t-del").addEventListener("click", () => { d.remove(); syncTiers(); });
+    $("c-tiers").appendChild(d); syncTiers();
+  }
+  function syncTiers() {
+    const rows = $("c-tiers").children;
+    $("c-add").disabled = rows.length >= 6;
+    for (const r of rows) r.querySelector(".t-del").disabled = rows.length <= 1;
+  }
+  function loadTerms(t) {
+    $("c-free").value = t.free; $("c-cap").value = t.cap; $("c-unit").value = t.unit;
+    $("c-tiers").replaceChildren(); t.tiers.forEach(([n, p]) => tierRow(n, p));
+  }
+  function readTerms() {
+    const [unit, bits] = $("c-unit").value.split(":").map(Number);
+    const toUnits = (usd, what) => {
+      const x = Number(usd);
+      if (!(x >= 0) || !isFinite(x)) throw new Error(what + ": enter a number");
+      const u = Math.round(x * 1e6 / unit);
+      if (Math.abs(u * unit - x * 1e6) > 1e-6) throw new Error(what + " must be a multiple of " + (unit / 1e6) + " USDC with this unit");
+      return u;
+    };
+    const free = Number($("c-free").value);
+    if (!Number.isInteger(free)) throw new Error("Free calls: enter a whole number");
+    const rows = [...$("c-tiers").children];
+    const tiers = rows.map((r, i) => {
+      const lenS = r.querySelector(".t-len").value.trim();
+      const t = { unit_price: toUnits(r.querySelector(".t-price").value, "Tier " + (i + 1) + " price") };
+      if (lenS !== "") t.length = Number(lenS);
+      return t;
+    });
+    // an open-ended tier ends the list: later tiers would never be reached
+    const open = tiers.findIndex((t) => t.length == null);
+    const used = open >= 0 ? tiers.slice(0, open + 1) : tiers;
+    return { terms: { free, tiers: used, cap: toUnits($("c-cap").value, "Cap"), amount_bits: bits }, unit, bits, dropped: tiers.length - used.length };
+  }
+  function money(units, unit) { return (units * unit / 1e6).toLocaleString("en-US", { maximumFractionDigits: 6 }) + " USDC"; }
+  function quoteN() {
+    if (!compiled) return;
+    const n = Math.max(0, Math.min(65535, Math.floor(Number($("c-n").value) || 0)));
+    // evaluate the compiled netlist itself for this one usage, not the formula
+    const nl = compiled.netlist, G = nl.length / 7, base = 18, sig = new Uint8Array(base + G);
+    sig[1] = 1; for (let i = 0; i < 16; i++) sig[2 + i] = (n >> i) & 1;
+    for (let g = 0; g < G; g++) { const o = g * 7;
+      const a = (nl[o + 1] << 16) | (nl[o + 2] << 8) | nl[o + 3], b = (nl[o + 4] << 16) | (nl[o + 5] << 8) | nl[o + 6];
+      sig[base + g] = (sig[a] & sig[b]) ^ 1; }
+    let amt = 0; for (let j = 0; j < compiled.nOut; j++) amt += sig[base + G - compiled.nOut + j] * 2 ** j;
+    $("c-q").textContent = money(amt, compiled.unit);
+  }
+  function compileNow() {
+    const st = $("c-st");
+    try {
+      const C = window.TapeBillCompiler;
+      const { terms, unit, bits, dropped } = readTerms();
+      const t0 = performance.now();
+      const r = C.compile(terms);
+      const chk = C.checkExhaustive(r.netlist, terms, r.nOut);
+      const ms = Math.round(performance.now() - t0);
+      compiled = { ...r, unit };
+      const settleGas = 53000 + 2290 * r.gates + 85452;
+      $("c-gates").innerHTML = fmt(r.gates) + " <small>NAND gates</small>";
+      const rows = [["Inputs / outputs", "16 / " + bits + " bits"], ["Netlist", fmt(r.netlist.length) + " bytes"],
+        ["Settle gas (estimate)", "~" + (settleGas / 1e6).toFixed(2) + "M gas · $" + (settleGas * 0.02e-9 * 73.42).toPrecision(1)],
+        ["Most a buyer can owe in a day", money(terms.cap, unit)]];
+      const tb = $("c-out"); tb.replaceChildren();
+      for (const [k, v] of rows) { const tr = tb.insertRow(); tr.insertCell().textContent = k; tr.insertCell().textContent = v; }
+      if (chk.bad) {
+        st.className = "status bad"; st.textContent = "✗ " + chk.bad + " of 65,536 usages differ from the formula (first: " + chk.first.usage + ")";
+      } else {
+        st.className = "status ok";
+        st.textContent = "✓ all 65,536 usages equal your formula · compiled and tested in " + ms + " ms" + (dropped ? " · tiers after the open-ended one were ignored" : "");
+      }
+      $("c-match").textContent = "";
+      if (dlUrl) URL.revokeObjectURL(dlUrl);
+      dlUrl = URL.createObjectURL(new Blob([C.hex(r.netlist)], { type: "text/plain" }));
+      $("c-dl").href = dlUrl;
+      $("c-s1").textContent = String(r.gates + 10); $("c-s2").textContent = String(bits); $("c-s3").textContent = String(unit);
+      quoteN();
+    } catch (e) {
+      compiled = null; st.className = "status bad"; st.textContent = "✗ " + (e && e.message ? e.message : "could not compile");
+    }
+  }
+  // SHA-256 of the netlist bytes taped out as circuit 1 (1 Dec, tx 0x0d559be4...): circuit/demo-market-data-v1.netlist.hex
+  const LIVE_SHA = "3a31b4ad5fb44c1ab1779b580039a224b97de4e2c8c35c519c99218f4651edf5";
+  async function compileAndMatch() {
+    compileNow();
+    if (!compiled || !crypto.subtle) return;
+    const h = new Uint8Array(await crypto.subtle.digest("SHA-256", compiled.netlist));
+    const same = Array.from(h, (x) => x.toString(16).padStart(2, "0")).join("") === LIVE_SHA;
+    $("c-match").textContent = same && compiled.unit === 1 ? "These are our live terms: byte-for-byte the netlist taped out as circuit 1 on the ICAT-Flame Chip." : "";
+  }
+  if (window.TapeBillCompiler) {
+    loadTerms(LIVE_TERMS);
+    $("c-add").addEventListener("click", () => tierRow(null, 0.001));
+    $("c-demo").addEventListener("click", () => { loadTerms(LIVE_TERMS); compileAndMatch(); });
+    $("c-go").addEventListener("click", compileAndMatch);
+    $("c-n").addEventListener("input", quoteN);
+    compileAndMatch();
+  }
+
+  // ---- be a buyer from this page (window.TapeBillBuyer: site/buyer.js) ----
+  let me = null;
+  function blog(text, cls, extra) {
+    const li = document.createElement("li"); li.textContent = text; if (cls) li.className = cls;
+    if (extra) { const pre = document.createElement("pre"); pre.textContent = extra; li.appendChild(pre); }
+    $("b-log").appendChild(li); return li;
+  }
+  async function buyOnce() {
+    const btn = $("b-go"); btn.disabled = true;
+    try {
+      const fresh = !me;
+      if (fresh) me = window.TapeBillBuyer.newBuyer();
+      $("b-log").replaceChildren();
+      blog((fresh ? "New buyer " : "Same buyer ") + me.address + (fresh ? " (key made in this page)" : ""), "ok");
+      const ctl = () => { const c = new AbortController(); setTimeout(() => c.abort(), 12000); return c.signal; };
+      const r1 = await fetch(GATEWAY + "/api/gas", { headers: { "x-tapebill-buyer": me.address }, signal: ctl() });
+      const j1 = await r1.json(); const o = (j1.accepts || [])[0];
+      if (r1.status !== 402 || !o) throw new Error("expected 402, got " + r1.status);
+      blog("402 Payment Required: terms " + o.termsId + ", your call #" + o.nextUsage + " today, price " + usdc(o.cumulativeQuote) + " USDC (day total)", "ok");
+      if (String(o.settler).toLowerCase() !== SETTLER || Number(o.chainId) !== 196) throw new Error("refused: unexpected settler or chain");
+      const onchain = word(await call(SETTLER, "0x315f1a41" + pad(o.termsId) + pad(o.nextUsage)), 0);
+      if (onchain !== BigInt(o.cumulativeQuote)) throw new Error("refused: gateway price " + o.cumulativeQuote + " != quote() " + onchain);
+      blog("quote(" + o.termsId + ", " + o.nextUsage + ") read by this browser from X Layer = " + usdc(onchain) + " USDC: matches", "ok");
+      if (onchain !== 0n) { blog("Not free any more (call #" + o.nextUsage + "): this page signs only 0. A real buyer deposits USDC first; see npm run poc.", "bad"); return; }
+      const deadline = Math.floor(Date.now() / 1000) + 3 * 86400;
+      const v = me.voucher(o, deadline);
+      blog("Signed EIP-712 voucher {usage " + o.nextUsage + ", amount " + o.cumulativeQuote + "}", "ok");
+      const r2 = await fetch(GATEWAY + "/api/gas", { headers: { "x-tapebill-buyer": me.address, "x-tapebill-voucher": v }, signal: ctl() });
+      const t2 = await r2.text();
+      if (r2.status !== 200) throw new Error("gateway answered " + r2.status + ": " + t2.slice(0, 160));
+      let shown = t2; try { shown = JSON.stringify(JSON.parse(t2), null, 1); } catch {}
+      blog("200 OK: served. The paid resource (our X Layer gas oracle):", "ok", shown.slice(0, 600));
+      btn.textContent = "Call again as the same buyer";
+    } catch (e) {
+      blog("✗ " + (e && e.name === "AbortError" ? "timed out" : (e && e.message) || "failed"), "bad");
+    } finally { btn.disabled = false; }
+  }
+  if (window.TapeBillBuyer && window.crypto && crypto.getRandomValues) $("b-go").addEventListener("click", buyOnce);
   receipts(); state(); ask(); gateway(); gas();
   setInterval(async () => { try { $("blk").textContent = "block " + fmt(parseInt(await rpc("eth_blockNumber", []), 16)); } catch {} }, 6000);
 })();
