@@ -23,7 +23,7 @@ One transaction settled 139 paid calls made through that endpoint:
 | Settlement contract | TapeBillSettlerV2 [`0x88cd4B0cB5CDc1df23088C83b15CfA51cbA29976`](https://web3.okx.com/explorer/x-layer/evm/address/0x88cd4B0cB5CDc1df23088C83b15CfA51cbA29976) |
 | Paid API (HTTP 402) | `https://tapebill-api.swiftbotlab.workers.dev` |
 | Website | [apps.swiftbotlab.workers.dev/tapebill](https://apps.swiftbotlab.workers.dev/tapebill/): live quotes, receipts, and **compile your own price list** in the browser |
-| Demo video | [https://youtu.be/cuLan1_18rQ](https://youtu.be/cuLan1_18rQ) |
+| Demo video | [https://youtu.be/Fvwqspzdd4o](https://youtu.be/Fvwqspzdd4o) |
 | Be a buyer in one click | the website's "Make a paid-path call as a new buyer": a key made in your browser reads the 402, checks `quote()` on chain, signs the voucher, gets served (first 100 calls a day are free) |
 | Prove it yourself | `git clone https://github.com/swiftbotlabs/tapebill && cd tapebill/gateway && npm i && npm run poc` (fresh throwaway key, no funds, 11 checks) |
 
