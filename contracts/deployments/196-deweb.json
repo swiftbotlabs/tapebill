@@ -1,0 +1,41 @@
+{
+  "chainId": 196,
+  "circuits": "0x244fA5B479096A8f3493b3Dbb9122b7DB18D15c8",
+  "circuitId": 1,
+  "processor": 215,
+  "txs": [
+    {
+      "label": "putFile index.html 1/4",
+      "hash": "0x421f4185d219bda7555b505ffe6921a56fe5641c98c0aa49c4f374cd05333059",
+      "gasUsed": "5354742"
+    },
+    {
+      "label": "appendChunk index.html 2/4",
+      "hash": "0xf9d8bf43ede6729692b82c5240a7a113f231ea4bfb4f6c4444d646d0c559ebcc",
+      "gasUsed": "5366471"
+    },
+    {
+      "label": "appendChunk index.html 3/4",
+      "hash": "0x385d7ae8e309519673a04c558645e6eee49d3d9d282b268e625b50ff254840c0",
+      "gasUsed": "5366471"
+    },
+    {
+      "label": "appendChunk index.html 4/4",
+      "hash": "0x3eeeb136ce863547641a53df9944ff79cd9cdbed4f9e9f3b97cfdfe195ac8505",
+      "gasUsed": "543885"
+    }
+  ],
+  "gas": "16631569",
+  "files": [
+    {
+      "path": "index.html",
+      "size": 73753,
+      "sha256": "0x95edef36dd2062aaf8287c7719e4673f789ac580c6fc1349deceafc80616d116",
+      "chunks": 4
+    }
+  ],
+  "container": "0xDefe5e80C3536086852BFd0654cc0B7358d7F358",
+  "url": "https://1-2-215.tapekit.org/",
+  "name": "1.2.215.tape",
+  "at": "2026-12-07T05:56:30.652Z"
+}

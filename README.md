@@ -26,6 +26,7 @@ for **129,303 gas ($0.00019)** instead of 2,768,040 ([0xfd79b272074d490327652299
 | Settlement contract | TapeBillSettlerV3 [`0x7641E454c80b5815D459f564ac06ae3478A5FA12`](https://web3.okx.com/explorer/x-layer/evm/address/0x7641E454c80b5815D459f564ac06ae3478A5FA12) (V2 and V1 stay on chain with their receipts) |
 | Paid API (HTTP 402) | `https://tapebill-api.swiftbotlab.workers.dev/api/gas` (terms 0, circuit 1) and `https://tapebill-api.swiftbotlab.workers.dev/t/2/api/gas` (terms 2, circuit 8) |
 | Website | [apps.swiftbotlab.workers.dev/tapebill](https://apps.swiftbotlab.workers.dev/tapebill/): live quotes, receipts, and **compile your own price list** in the browser |
+| On-chain website (DeWEB) | [1.2.215.tape](https://1-2-215.tapekit.org/): the same website, served from the ERC-6551 container of circuit 1, every file read from X Layer and checked by SHA-256 in your browser |
 | Demo video | [https://youtu.be/Fvwqspzdd4o](https://youtu.be/Fvwqspzdd4o) |
 | Be a buyer in one click | the website's "Make a paid-path call as a new buyer": a key made in your browser reads the 402, checks `quote()` on chain, signs the voucher, gets served (first 100 calls a day are free) |
 | Prove it yourself | `git clone https://github.com/swiftbotlabs/tapebill && cd tapebill/gateway && npm i && npm run poc` (fresh throwaway key, no funds, 11 checks) |
