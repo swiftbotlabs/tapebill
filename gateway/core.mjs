@@ -63,7 +63,8 @@ export function createGateway(o) {
   };
   let maxCache = null;
   const maxPerPeriod = async () => (maxCache ??= await read('maxPerPeriod', [termsId]));
-  const keyOf = (buyer, period) => `${buyer}:${period}`;
+  // usage is counted per buyer, period, settler and terms id (a new settler or terms id starts from 0)
+  const keyOf = (buyer, period) => `${buyer}:${period}:${settler}:${termsId}`;
 
   async function checkChain() {
     if (chainChecked) return;

@@ -7,9 +7,9 @@ preview_urls = false
 [vars]
 RPC = "https://xlayer.drpc.org,https://rpc.xlayer.tech,https://196.rpc.thirdweb.com"
 CHAIN_ID = "196"
-TERMS_ID = "0"
+TERMS = "0,2"
 ASSET = "0xB6CEceAB302E2E4948951eE7843FC24E92933061"
-# SETTLER is set by deploy.sh from ../contracts/deployments/196-v2.json (TapeBillSettlerV2 on X Layer mainnet)
+# SETTLER is set by deploy.sh from ../contracts/deployments/196-v3.json (TapeBillSettlerV3 on X Layer mainnet)
 
 [[durable_objects.bindings]]
 name = "USAGE"

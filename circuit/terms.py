@@ -11,7 +11,7 @@ eval() for free to recompute any invoice:
 Constants are folded at build time (a bit that is a known 0/1 never becomes a gate), which keeps the circuit small.
 
     python3 terms.py demo          # build the demo terms, print gate count, test exhaustively (all 65,536 usages)
-    python3 terms.py wide|wide32   # the wide-range examples (unit 1000 / 32-bit output); or a path to a terms JSON file
+    python3 terms.py wide|wide32|inference   # the wide-range examples, the lean circuit 2 (unit 1000 / 32-bit output); or a path to a terms JSON file
 """
 import json, sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "sim"))
@@ -282,7 +282,13 @@ WIDE32 = {  # 32-bit output in micro-USDC (unit 1): 0.02 USDC/call after 1,000 f
     "tiers": [{"unit_price": 20000}],
     "cap": 1_000_000_000,
 }
-PRESETS = {"demo": DEMO, "wide": WIDE, "wide32": WIDE32}
+INFERENCE = {  # circuit 2: an AI inference API in units of 1,000 micro-USDC (unit=1000): first 20 calls a day free, then 0.01 USDC
+               # per call, at most 2 USDC per buyer per day. A lean list: 257 gates, so one settle runs ~4x cheaper than the demo.
+    "name": "inference-api-v1", "unit": 1000, "free": 20,
+    "tiers": [{"unit_price": 10}],
+    "cap": 2000,
+}
+PRESETS = {"demo": DEMO, "wide": WIDE, "wide32": WIDE32, "inference": INFERENCE}
 
 if __name__ == "__main__":
     arg = sys.argv[1] if len(sys.argv) > 1 else "demo"

@@ -10,6 +10,11 @@ export const SETTLER_ABI = parseAbi([
   'function voucherDigest(uint256 termsId, address buyer, uint32 period, uint256 usage, uint256 amount, uint256 deadline) view returns (bytes32)',
   'function settle(uint256 termsId, address buyer, uint32 period, uint256 usage, uint256 amount, uint256 deadline, uint8 v, bytes32 r, bytes32 s)',
   'function deposit(uint256 termsId, uint256 amount)',
+  // V3 additions (pinned prices, gasless buyer keys)
+  'function depositFor(uint256 termsId, address buyer, uint256 amount)',
+  'function price(uint256 termsId, uint256 usage) returns (uint256)',
+  'function evalPrice(uint256 termsId, uint256 usage) view returns (uint256)',
+  'function pinnedPlusOne(uint256 termsId, uint256 usage) view returns (uint256)',
 ]);
 
 export const SCHEME = 'tapebill-v2';
