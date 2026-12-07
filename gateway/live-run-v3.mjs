@@ -32,6 +32,8 @@ const pw = createWalletClient({ account: prov, chain, transport: http(RPC) });
 const quote = (t, u) => pub.readContract({ address: SETTLER, abi: SETTLER_ABI, functionName: 'quote', args: [BigInt(t), BigInt(u)] });
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const out = { chainId, settler: SETTLER, gateway: GW, provider: prov.address, buyers: [b1.address, b2.address], txs: {}, runs: {} };
+// resume: a rerun on the same UTC day keeps the runs already settled (written after each settle) and continues with the rest
+try { const prev = JSON.parse(fs.readFileSync(OUT)); if (prev.settler === SETTLER && Object.values(prev.runs || {}).every((r) => r.period === periodOf())) { out.txs = prev.txs || {}; out.runs = prev.runs || {}; } } catch {}
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 async function send(label, req) {
   const h = await pw.writeContract(req);
@@ -49,6 +51,7 @@ const plan = [
 // 1 the provider funds each buyer's deposit for exactly what its calls will cost (depositFor; the buyers never need gas)
 let total = 0n;
 for (const p of plan) {
+  if (out.runs[p.key]) { p.need = 0n; continue; }
   p.cost = await quote(p.terms, p.n);
   const [have] = await pub.readContract({ address: SETTLER, abi: SETTLER_ABI, functionName: 'accounts', args: [BigInt(p.terms), p.buyer.address] });
   p.need = p.cost > have ? p.cost - have : 0n; total += p.need;
@@ -64,6 +67,7 @@ if (total > 0n) {
 // 2 real paid calls through the public gateway, then one settle per run
 const period = periodOf();
 for (const p of plan) {
+  if (out.runs[p.key]) { log(`run ${p.key}: already settled in ${out.runs[p.key].settleTx}, kept`); continue; }
   let ch;
   for (let a = 0; ; a++) {
     const r0 = await fetch(`${p.base}/api/gas`, { headers: { 'x-tapebill-buyer': p.buyer.address } });
@@ -97,6 +101,7 @@ for (const p of plan) {
   if (u !== BigInt(s.voucher.usage) || paid !== want) throw new Error(`run ${p.key}: chain shows ${u}/${paid}, expected ${s.voucher.usage}/${want}`);
   out.runs[p.key] = { buyer: p.buyer.address, termsId: p.terms, period, usage: u.toString(), paid: paid.toString(), settleTx: s.hash,
     settleGasUsed: s.gasUsed.toString(), priceWasPinned: pinnedBefore !== 0n, callsThisRun: made };
+  fs.writeFileSync(OUT, JSON.stringify(out, null, 2) + '\n');
   log(`run ${p.key}: settled ${u} calls, ${paid} micro-USDC, tx ${s.hash}, gas ${s.gasUsed}${pinnedBefore !== 0n ? ' (pinned price, no circuit run)' : ' (circuit run + pin)'}`);
 }
 out.at = new Date().toISOString();
