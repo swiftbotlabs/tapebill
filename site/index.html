@@ -196,6 +196,7 @@ input.sm,select.sm{width:100%;min-width:0;font:600 .98rem var(--mono);padding:9p
   <p class="sub">Our X Layer gas oracle sits behind TapeBill on mainnet. Call it without paying and it answers <code>402 Payment Required</code> with the terms and the price of your next call, read from the circuit. Pay with a voucher signed for exactly that price and it answers.</p>
   <pre class="term"><span class="c"># 1. the paywall</span>
 <span class="k">curl</span> -i https://tapebill-api.swiftbotlab.workers.dev/api/gas
+<span class="k">curl</span> -i https://tapebill-api.swiftbotlab.workers.dev/t/2/api/gas   <span class="c"># same API, priced by circuit 8</span>
 <span class="c"># 2. the whole proof, fresh throwaway key, no funds</span>
 <span class="k">git</span> clone https://github.com/swiftbotlabs/tapebill
 <span class="k">cd</span> tapebill/gateway &amp;&amp; <span class="k">npm</span> i &amp;&amp; <span class="k">npm</span> run poc</pre>
@@ -228,13 +229,19 @@ input.sm,select.sm{width:100%;min-width:0;font:600 .98rem var(--mono);padding:9p
     </table>
   </div>
   <div class="card" style="margin-top:14px">
-    <label>Settlement cost, measured: one settle runs the 1,143-gate circuit (2.78M gas)</label>
+    <label>Settlement cost, measured on mainnet: one settle per buyer per day, paid by the provider</label>
     <div class="tblwrap"><table class="econ">
-      <tr><th>Calls / buyer / day</th><th>Bill</th><th>Settle / day</th><th>Per call</th><th>Per-call transfers</th></tr>
-      <tr><td>150</td><td>0.10 USDC</td><td>$0.0041</td><td>$0.000027</td><td>$0.014</td></tr>
-      <tr><td>10,000</td><td>10.00 USDC</td><td>$0.0041</td><td>$0.0000004</td><td>$0.95</td></tr>
+      <tr><th>Settle</th><th>Gas</th><th>Cost</th><th>At 10x gas</th></tr>
+      <tr><td>Circuit 1, first at a usage (runs it, pins the price)</td><td>2.77M</td><td>$0.0041</td><td>$0.041</td></tr>
+      <tr><td>Circuit 1, usage already pinned (any buyer, any day)</td><td>129k</td><td>$0.00019</td><td>$0.0019</td></tr>
+      <tr><td>Circuit 8 (lean list, 257 gates)</td><td>0.77M</td><td>$0.0011</td><td>$0.011</td></tr>
     </table></div>
-    <p class="status" id="gas-st">At 0.02 gwei (X Layer <code>eth_gasPrice</code>, 7 Dec 2026) and OKB $73.42. Per-call transfers = one 65k-gas ERC-20 transfer per call.</p>
+    <div class="tblwrap"><table class="econ">
+      <tr><th>Calls / buyer / day</th><th>Bill</th><th>Settle, per call</th><th>Per-call transfers</th></tr>
+      <tr><td>150</td><td>0.10 USDC</td><td>$0.000027</td><td>$0.014</td></tr>
+      <tr><td>10,000</td><td>10.00 USDC</td><td>$0.0000004</td><td>$0.95</td></tr>
+    </table></div>
+    <p class="status" id="gas-st">At 0.02 gwei (X Layer <code>eth_gasPrice</code>, 7 Dec 2026) and OKB $73.42; per call = an unpinned circuit 1 settle spread over the day. Per-call transfers = one 65k-gas ERC-20 transfer per call. A gas spike scales both sides alike.</p>
   </div>
 </div></section>
 <section id="build"><div class="wrap">
@@ -286,14 +293,14 @@ Transistors.mint(0, <span class="y" id="c-s1">1153</span>)
 <span class="c"># 2. tape out: your circuit id comes back</span>
 Circuits(0x244fA5B479096A8f3493b3Dbb9122b7DB18D15c8).tapeout(netlist, 16, <span class="y" id="c-s2">24</span>)
 <span class="c"># 3. register the terms on the settler: anyone can, it is permissionless</span>
-TapeBillSettlerV2(0x88cd…9976).registerTerms(circuits, id, evalGas, <span class="y" id="c-s3">1</span>)
+TapeBillSettlerV3(0x7641…FA12).registerTerms(circuits, id, evalGas, <span class="y" id="c-s3">1</span>)
 <span class="c"># 4. point the gateway at it</span>
 TERMS_ID = "&lt;your terms id&gt;"   <span class="c"># worker/wrangler.toml, then ./worker/deploy.sh</span></pre>
   </div>
 </div></section>
 <section id="try"><div class="wrap">
   <h2>What do N calls cost today?</h2>
-  <p class="sub">This page calls <code>quote()</code> on the live V2 settler with a read-only <code>eth_call</code> to a public X Layer RPC. No wallet, no server of ours in between.</p>
+  <p class="sub">This page calls <code>quote()</code> on the live settler with a read-only <code>eth_call</code> to a public X Layer RPC. No wallet, no server of ours in between.</p>
   <div class="qgrid">
     <div class="card">
       <label for="usage">Calls so far today (0 to 65,535)</label>
@@ -315,7 +322,7 @@ TERMS_ID = "&lt;your terms id&gt;"   <span class="c"># worker/wrangler.toml, the
         <tr><td>134 calls × 0.0015</td><td>0.201000</td></tr>
         <tr class="tot"><td>Formula total</td><td>2.201000</td></tr>
       </table>
-      <noscript><p class="nojs-note">JavaScript is off: these figures are the values read from the chain on 4 Dec 2026. Check them with <code>cast call 0x88cd4B0cB5CDc1df23088C83b15CfA51cbA29976 "quote(uint256,uint256)(uint256)" 0 1234 --rpc-url https://rpc.xlayer.tech</code>.</p></noscript>
+      <noscript><p class="nojs-note">JavaScript is off: these figures are the values read from the chain on 4 Dec 2026. Check them with <code>cast call 0x7641E454c80b5815D459f564ac06ae3478A5FA12 "quote(uint256,uint256)(uint256)" 0 1234 --rpc-url https://rpc.xlayer.tech</code>.</p></noscript>
     </div>
   </div>
   <div class="card" style="margin-top:14px">
@@ -338,14 +345,22 @@ TERMS_ID = "&lt;your terms id&gt;"   <span class="c"># worker/wrangler.toml, the
     <div class="step"><h3>Compile the price list</h3><p>Free quota, tiers and a cap compile into a NAND-only circuit: 16 bits of usage in, 24 or 32 bits of amount out. Tested on all 65,536 inputs.</p></div>
     <div class="step"><h3>Tape it out</h3><p>The circuit lives on a TapeOut processor on X Layer. Anyone can run it with the read-only <code>eval()</code>.</p></div>
     <div class="step"><h3>Sign the price</h3><p>The buyer deposits once and signs an EIP-712 voucher per call for the day's usage <em>and</em> amount. Its agent re-reads <code>quote()</code> and refuses any other price.</p></div>
-    <div class="step"><h3>Settle once a day</h3><p>The contract calls the circuit again and pays only if the signed amount equals <code>quote(usage)</code>: amount − already paid, minus 0.3%. Old vouchers can't be replayed.</p></div>
+    <div class="step"><h3>Settle once a day</h3><p>The contract prices the usage with the circuit and pays only if the signed amount equals it: amount − already paid, minus 0.3%. Each price is computed once and pinned, so the next settle at that usage costs 21x less gas.</p></div>
   </div>
 </div></section>
 
 <section id="proof"><div class="wrap">
   <h2>Live on X Layer mainnet</h2>
   <p class="sub"><span id="rcptnote">Each badge below is re-checked from the public RPC when the page loads.</span></p>
-  <label>7 Dec 2026 · V2 settler + the public gateway</label>
+  <label>7 Dec 2026 · V3: pinned prices and a second circuit (the live settler)</label>
+  <ol class="proof" id="prooflist3">
+    <li data-h="0xd1a13702e721809808a6d56217876ce2ba41c6d910ef1959f2d4b8751fa20849"><span class="what">Tape out circuit 8: the inference price list</span><a class="tx" href="https://web3.okx.com/explorer/x-layer/evm/tx/0xd1a13702e721809808a6d56217876ce2ba41c6d910ef1959f2d4b8751fa20849">0xd1a13702e721809808a6d56217876ce2ba41c6d910ef1959f2d4b8751fa20849</a><span class="meta">257 gates · 20 free, 0.01 USDC per call, cap 2 USDC a day</span><span class="chk ok">status 1</span></li>
+    <li data-h="0x60cc4138164ea26195842d43cd3e99aecdda12e5c3e7995b814b149877d5d025"><span class="what">Deploy TapeBillSettlerV3</span><a class="tx" href="https://web3.okx.com/explorer/x-layer/evm/tx/0x60cc4138164ea26195842d43cd3e99aecdda12e5c3e7995b814b149877d5d025">0x60cc4138164ea26195842d43cd3e99aecdda12e5c3e7995b814b149877d5d025</a><span class="meta">settler 0x7641…FA12 · terms 0, 1 on circuit 1, terms 2 on circuit 8</span><span class="chk ok">status 1</span></li>
+    <li data-h="0x6df3598ea9b48dedcd83b357f0b9f530e539bfe417773e65052ff660e89f9774"><span class="what">Settle 120 calls: runs circuit 1, pins the price</span><a class="tx" href="https://web3.okx.com/explorer/x-layer/evm/tx/0x6df3598ea9b48dedcd83b357f0b9f530e539bfe417773e65052ff660e89f9774">0x6df3598ea9b48dedcd83b357f0b9f530e539bfe417773e65052ff660e89f9774</a><span class="meta">0.04 USDC · 2,768,040 gas</span><span class="chk ok">status 1</span></li>
+    <li data-h="0xfd79b272074d490327652299df33efed7b3e1bbdf59cc4012b1e95c8ba1e2f67"><span class="what">Another buyer, same 120 calls: pinned price</span><a class="tx" href="https://web3.okx.com/explorer/x-layer/evm/tx/0xfd79b272074d490327652299df33efed7b3e1bbdf59cc4012b1e95c8ba1e2f67">0xfd79b272074d490327652299df33efed7b3e1bbdf59cc4012b1e95c8ba1e2f67</a><span class="meta">0.04 USDC · 129,303 gas, no circuit run</span><span class="chk ok">status 1</span></li>
+    <li data-h="0x8ada6fddc7f95e532f43d48f9a74aa26b6fa0b0b2a8860fe6b73d0b547e0ee68"><span class="what">Settle 25 calls on circuit 8 via /t/2</span><a class="tx" href="https://web3.okx.com/explorer/x-layer/evm/tx/0x8ada6fddc7f95e532f43d48f9a74aa26b6fa0b0b2a8860fe6b73d0b547e0ee68">0x8ada6fddc7f95e532f43d48f9a74aa26b6fa0b0b2a8860fe6b73d0b547e0ee68</a><span class="meta">0.05 USDC · 767,371 gas</span><span class="chk ok">status 1</span></li>
+  </ol>
+  <label style="margin-top:18px">7 Dec 2026 · V2 settler + the public gateway</label>
   <ol class="proof" id="prooflist">
     <li data-h="0xd8f0016e7da1fa1f72ca3287982798414c676f5b19eb7d261b71ba7fd75ddb81"><span class="what">Deploy TapeBillSettlerV2</span><a class="tx" href="https://web3.okx.com/explorer/x-layer/evm/tx/0xd8f0016e7da1fa1f72ca3287982798414c676f5b19eb7d261b71ba7fd75ddb81">0xd8f0016e7da1fa1f72ca3287982798414c676f5b19eb7d261b71ba7fd75ddb81</a><span class="meta">settler 0x88cd…9976 · vouchers sign the amount</span><span class="chk ok">status 1</span></li>
     <li data-h="0x40a6478cd193f53e3e8032562566f2793c7a5622d2b4768f08c52f4143b0a594"><span class="what">Register terms 0: circuit 1, unit 1</span><a class="tx" href="https://web3.okx.com/explorer/x-layer/evm/tx/0x40a6478cd193f53e3e8032562566f2793c7a5622d2b4768f08c52f4143b0a594">0x40a6478cd193f53e3e8032562566f2793c7a5622d2b4768f08c52f4143b0a594</a><span class="meta">the demo price list, up to 16.77 USDC a day</span><span class="chk ok">status 1</span></li>
@@ -364,9 +379,10 @@ TERMS_ID = "&lt;your terms id&gt;"   <span class="c"># worker/wrangler.toml, the
     <li data-h="0x1edebaed20e488ea51ad8c004b8a212d3583f99f18773efe90dc2069bfc29a6b"><span class="what">Settle a signed voucher for 150 calls</span><a class="tx" href="https://web3.okx.com/explorer/x-layer/evm/tx/0x1edebaed20e488ea51ad8c004b8a212d3583f99f18773efe90dc2069bfc29a6b">0x1edebaed20e488ea51ad8c004b8a212d3583f99f18773efe90dc2069bfc29a6b</a><span class="meta">quote 0.1 USDC → 0.0997 provider, 0.0003 fee</span><span class="chk ok">status 1</span></li>
   </ol>
   <div class="addr">
+    <div><span>Settler V3 (live)</span><a href="https://web3.okx.com/explorer/x-layer/evm/address/0x7641E454c80b5815D459f564ac06ae3478A5FA12">0x7641E454c80b5815D459f564ac06ae3478A5FA12</a></div>
     <div><span>Settler V2</span><a href="https://web3.okx.com/explorer/x-layer/evm/address/0x88cd4B0cB5CDc1df23088C83b15CfA51cbA29976">0x88cd4B0cB5CDc1df23088C83b15CfA51cbA29976</a></div>
     <div><span>Settler V1</span><a href="https://web3.okx.com/explorer/x-layer/evm/address/0x769D911D51B8A1d2Cb7E229024C2A7C47116DA6C">0x769D911D51B8A1d2Cb7E229024C2A7C47116DA6C</a></div>
-    <div><span>ICAT-Flame Chip (circuits)</span><a href="https://web3.okx.com/explorer/x-layer/evm/address/0x244fA5B479096A8f3493b3Dbb9122b7DB18D15c8">0x244fA5B479096A8f3493b3Dbb9122b7DB18D15c8</a></div>
+    <div><span>ICAT-Flame Chip (circuits 1 and 8)</span><a href="https://web3.okx.com/explorer/x-layer/evm/address/0x244fA5B479096A8f3493b3Dbb9122b7DB18D15c8">0x244fA5B479096A8f3493b3Dbb9122b7DB18D15c8</a></div>
   </div>
   <div class="state" aria-live="polite">
     <div><b id="s-usage">150</b><span>calls settled on V1, 1 Dec</span></div>
@@ -393,9 +409,9 @@ TERMS_ID = "&lt;your terms id&gt;"   <span class="c"># worker/wrangler.toml, the
 <section id="limits"><div class="wrap">
   <h2>Limits, stated plainly</h2>
   <ul class="limits">
-    <li>Traction: one provider (us) and our own test buyer. Two settled vouchers on mainnet (150 calls on 1 Dec, 139 calls through the public gateway on 7 Dec). No outside users yet.</li>
+    <li>Traction: one provider (us) and our own test buyers. Five settled vouchers on mainnet (150 calls on 1 Dec; 139 calls on V2 and three V3 settles on 7 Dec, all through the public gateway). Anyone can make a free call from this page; no outside buyer has settled yet.</li>
     <li>A price circuit takes up to 65,535 calls per buyer per day per terms id.</li>
-    <li>Gas is paid in OKB by the provider at settle: $0.004 per buyer per day at today's 0.02 gwei. A gas spike scales it.</li>
+    <li>Gas is paid in OKB by the provider at settle: $0.0041 for a first settle on circuit 1, $0.00019 at a pinned usage, at today's 0.02 gwei. A gas spike scales it.</li>
     <li>The provider carries calls served but not yet settled; the gateway serves only while the deposit covers them.</li>
     <li>Not audited.</li>
   </ul>
@@ -805,7 +821,8 @@ TERMS_ID = "&lt;your terms id&gt;"   <span class="c"># worker/wrangler.toml, the
 (() => {
   "use strict";
   const RPCS = ["https://rpc.xlayer.tech", "https://xlayerrpc.okx.com"];
-  const SETTLER = "0x88cd4b0cb5cdc1df23088c83b15cfa51cba29976";
+  const SETTLER = "0x7641e454c80b5815d459f564ac06ae3478a5fa12";   // live settler (V3); the gateway bills it
+  const SETTLER2 = "0x88cd4b0cb5cdc1df23088c83b15cfa51cba29976";
   const SETTLER1 = "0x769d911d51b8a1d2cb7e229024c2a7c47116da6c";
   const GATEWAY = "https://tapebill-api.swiftbotlab.workers.dev";
   const USDC = "0xb6ceceab302e2e4948951ee7843fc24e92933061";
@@ -908,7 +925,7 @@ TERMS_ID = "&lt;your terms id&gt;"   <span class="c"># worker/wrangler.toml, the
       const [blk, per, bal] = await Promise.all([
         rpc("eth_blockNumber", []),
         call(SETTLER1, "0x24f15bde" + pad(0) + BUYER.padStart(64, "0") + pad(1)),
-        call(SETTLER, "0x24f15bde" + pad(0) + BUYER.padStart(64, "0") + pad(20794)),
+        call(SETTLER2, "0x24f15bde" + pad(0) + BUYER.padStart(64, "0") + pad(20794)),
       ]);
       $("blk").textContent = "block " + fmt(parseInt(blk, 16));
       $("s-usage").textContent = fmt(word(per, 0)); $("s-paid").textContent = usdc(word(per, 1)); $("s-v2").textContent = fmt(word(bal, 0));

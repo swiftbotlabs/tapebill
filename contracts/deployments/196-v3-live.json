@@ -1,0 +1,52 @@
+{
+  "chainId": 196,
+  "settler": "0x7641E454c80b5815D459f564ac06ae3478A5FA12",
+  "gateway": "https://tapebill-api.swiftbotlab.workers.dev",
+  "provider": "0x1b3a0048FE1c4b55B27De450E4112d9b174Ad04e",
+  "buyers": [
+    "0x169cf5f747dBd961698f6D8154cA36a2078970eD",
+    "0x2f39A68aCAFA78e874Fa8aE7264E964766931180"
+  ],
+  "txs": {
+    "approve": "0x1be180da7ce8e8ac04a3e26e082e96ee2ec392a382fbb9a22aff20ea768b03a2",
+    "depositForA": "0xe9cb3e1ccbdc1e1f0cd93fb31c45d8bb1375e915b7d2d5a26e6e857b9abe423e",
+    "depositForB": "0x9c9ad45be88dcb76d73df846c0d35728703270b53af719408b461daaeaf15726",
+    "depositForC": "0xd7cf4716858d8805ca27570a606c0bb6aa91b216fad84c3b1a86f6cdea86441c"
+  },
+  "runs": {
+    "A": {
+      "buyer": "0x169cf5f747dBd961698f6D8154cA36a2078970eD",
+      "termsId": 0,
+      "period": 20794,
+      "usage": "120",
+      "paid": "40000",
+      "settleTx": "0x6df3598ea9b48dedcd83b357f0b9f530e539bfe417773e65052ff660e89f9774",
+      "settleGasUsed": "2768040",
+      "priceWasPinned": false,
+      "callsThisRun": 120
+    },
+    "B": {
+      "buyer": "0x2f39A68aCAFA78e874Fa8aE7264E964766931180",
+      "termsId": 0,
+      "period": 20794,
+      "usage": "120",
+      "paid": "40000",
+      "settleTx": "0xfd79b272074d490327652299df33efed7b3e1bbdf59cc4012b1e95c8ba1e2f67",
+      "settleGasUsed": "129303",
+      "priceWasPinned": true,
+      "callsThisRun": 120
+    },
+    "C": {
+      "buyer": "0x169cf5f747dBd961698f6D8154cA36a2078970eD",
+      "termsId": 2,
+      "period": 20794,
+      "usage": "25",
+      "paid": "50000",
+      "settleTx": "0x8ada6fddc7f95e532f43d48f9a74aa26b6fa0b0b2a8860fe6b73d0b547e0ee68",
+      "settleGasUsed": "767371",
+      "priceWasPinned": false,
+      "callsThisRun": 25
+    }
+  },
+  "at": "2026-12-07T02:02:30.190Z"
+}

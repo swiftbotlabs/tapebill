@@ -1,0 +1,17 @@
+gateway https://tapebill-api.swiftbotlab.workers.dev/t/2/api/gas
+chain   https://rpc.xlayer.tech,https://xlayer.drpc.org
+buyer   0x4a7454681196a171a68e103aCC1fcc918a7Acd25 (fresh throwaway key, holds nothing)
+
+PASS  1 unpaid call is refused with 402 Payment Required  settler 0x7641E454c80b5815D459f564ac06ae3478A5FA12 terms 2 next usage 1 quote 0
+PASS  2a the RPC and the gateway name the same chain  chain id 196
+PASS  2b the gateway quote equals settler.quote() read straight from the chain  quote(1) = 0
+      price circuit: TapeOut circuits 0x244fA5B479096A8f3493b3Dbb9122b7DB18D15c8 id 8, 24-bit output x unit 1000
+PASS  3 a voucher for the right price (usage 1, amount 0) is accepted and served  gas price 0.021 gwei, settle now 0.004364 USD
+PASS  4 a voucher for a wrong price (amount 1, chain says 0) is refused  402 PRICE_MISMATCH
+PASS  5a a voucher signed by another key is refused  401 BAD_SIGNATURE
+PASS  5b replaying the accepted voucher is refused  409 WRONG_USAGE
+PASS  6a dry run, usage 150 = 1.300000 USDC: signature ok, price ok, refused only for no deposit  DEPOSIT_TOO_SMALL
+PASS  6b the same voucher 1 base unit cheaper is a price mismatch  PRICE_MISMATCH
+PASS  7 the buyer client refuses a gateway that inflates the quote, before signing  gateway quote 999 != on-chain 0: refused
+
+ALL CHECKS PASSED: the live gateway prices every call from the on-chain circuit and accepts only vouchers signed for exactly that price.
